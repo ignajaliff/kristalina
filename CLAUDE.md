@@ -78,6 +78,7 @@ El build **falla a propósito** si faltan `VITE_SUPABASE_URL` o `VITE_SUPABASE_A
 | Clientes | Completo | `prospectos` | Vista admin y vendedor |
 | Presupuestos | Completo | `presupuestos` | PDF con jsPDF, se sube al bucket `presupuestos-pdf` y se envía por email / webhook n8n |
 | Presupuestos aceptados y contratos | Completo | `presupuestos`, `contratos` | Aceptación genera contrato (PDF) |
+| Carga directa de cliente | Completo | `prospectos`, `presupuestos`, `contratos` | Botón en Gestión de Contratos (`/admin/accepted-quotes`). Crea cliente + presupuesto aceptado + contrato en un paso. Código en `src/features/contratos/` |
 | Gestión de pagos | Completo | `pagos`, `gestion` | Estado de pago al día 28, envío de email |
 | Edificios | Completo | `gestion`, `pagos`, `reportes` | Detalle por edificio, reportes con fotos ilimitadas en PDF, envío por email |
 | Emails | Completo | `emails` | Vía Edge Function `send-email` (no está en este repo) |
@@ -165,6 +166,7 @@ Detalle en `ai-pmp/cloudflare-rules.txt`. Antes se deployaba con Docker + nginx 
 * **`build.target` fijo** en `vite.config.ts` a los navegadores que soportaba Vite 5 (`chrome87`, `safari14`, etc.) para no dejar afuera equipos viejos al subir a Vite 7.
 * **Aviso de versión nueva**: Vite emite `dist/version.json` y embebe la misma versión en el bundle (`__APP_VERSION__`). `public/_headers` sirve `/version.json` con `no-store`; el HTML ya sale de Cloudflare con `max-age=0, must-revalidate`. Si se toca `_headers`, no cachear `/version.json`.
 * **Supabase por variables de entorno**: `src/integrations/supabase/client.ts` lee `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`. `vite.config.ts` frena el build si faltan o si la anon key no sirve (incompleta, con comillas, de otro proyecto, de rol distinto a `anon`, o rechazada por Supabase), así un deploy con variables malas nunca reemplaza a producción. Origen: el 2026-11-18 la clave se cargó en Cloudflare sin su primer carácter y el login dio "Invalid API key".
+* **Carga directa** (`src/features/contratos/`, primera feature con la estructura del kit): guarda exactamente las mismas formas de datos que "Enviar presupuesto" y "Aceptar presupuesto", así "Modificar estados" migra el cliente a Gestión sin cambios. Los contratos creados así llevan `datos_contrato.origen = "carga_directa"` y los datos legales vacíos: si no tienen archivo, la tabla no ofrece descargar el PDF de plantilla. Si falla un paso, se borra el prospecto (cascada) y los archivos subidos.
 * **Excepción a "public/ solo favicon y logo"**: `public/firmaARM.jpg` se queda porque jsPDF la carga por URL para firmar presupuestos, contratos y reportes.
 * **Logo de los emails hardcodeado** a `https://kristalina.nuvvora.com/kristalina-logo.png?v=2` (en `EnviarPresupuestoDialog.tsx`, `GestionPagos.tsx`, `EdificioDetail.tsx`). Si cambia el dominio, cambiar las tres. Los emails enviados antes del 2026-11-18 apuntan a `kristalina.provves.com` y pierden el logo cuando se apague CapRover.
 * **Webhooks n8n** llamados desde el navegador con `mode: "no-cors"` (presupuestos, clientes y pagos): no dependen del dominio. La Edge Function `send-email` tiene CORS `*`: tampoco.
@@ -175,7 +177,7 @@ Detalle en `ai-pmp/cloudflare-rules.txt`. Antes se deployaba con Docker + nginx 
 ## Estado actual del desarrollo
 
 **Última sesión**: 2026-11-27
-**Próximo paso**: corregir `VITE_SUPABASE_ANON_KEY` en las Build Variables de Cloudflare y rebuildear; después probar en producción con un usuario real (login, PDFs, emails), confirmar las URLs en Supabase y apagar CapRover.
+**Próximo paso**: cerrar las políticas RLS abiertas (ver deuda técnica); confirmar las URLs en Supabase y apagar CapRover.
 
 **Lo que está funcionando**:
 * Todos los módulos de la tabla
@@ -185,6 +187,7 @@ Detalle en `ai-pmp/cloudflare-rules.txt`. Antes se deployaba con Docker + nginx 
 * Apagado de CapRover (después de validar producción)
 
 **Problemas conocidos o deuda técnica**:
+* **RLS abierto (grave)**: todas las políticas de `prospectos`, `presupuestos`, `contratos`, `gestion`, `pagos`, `reportes` y `emails` son `USING (true)` / `WITH CHECK (true)` para el rol `public`. Cualquiera con la anon key (que viaja en el bundle) puede leer, modificar y borrar esos datos sin iniciar sesión. Solo `user_roles` está bien protegida. Corregir según security-rules.txt §2.
 * **Supabase se pausa solo por inactividad** (se pausó del 2026-11-25 al 2026-11-27 tras 7 días sin uso). Pausado no anda el login ni corren los recordatorios de `pg_cron`. Se evita pasando el proyecto a un plan pago.
 * La Edge Function `recordatorio-facturas` tiene el logo hardcodeado a `kristalina.provves.com`: cambiarlo a `kristalina.nuvvora.com` antes de apagar CapRover. Además tiene `verify_jwt: false` (cualquiera puede dispararla).
 * Bucket `presupuestos-pdf` público con `getPublicUrl` (security-rules.txt §3). Pasarlo a privado rompe los links ya enviados por email: requiere plan aparte.

@@ -1,11 +1,13 @@
 
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
-import { Loader2, Building2, Settings2, Pencil, Download } from "lucide-react";
+import { Loader2, Building2, Settings2, Pencil, Download, Zap } from "lucide-react";
 
 
 import SearchAndFilter from "@/components/SearchAndFilter";
 import EditContratoDialog from "@/components/EditContratoDialog";
+import CargaDirectaDialog from "@/features/contratos/components/CargaDirectaDialog";
+import { ORIGEN_CARGA_DIRECTA } from "@/features/contratos/hooks/useCargaDirecta";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -43,6 +45,7 @@ const PresupuestosAceptados = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [editContrato, setEditContrato] = useState<ContratoRow | null>(null);
   const [editOpen, setEditOpen] = useState(false);
+  const [cargaDirectaOpen, setCargaDirectaOpen] = useState(false);
 
   const fetchContratos = async () => {
     setIsLoading(true);
@@ -107,12 +110,18 @@ const PresupuestosAceptados = () => {
     <>
       <div className="bg-white border-b border-[#E2E8F0] px-8 py-6">
         <div className="bg-white border-b border-[#E2E8F0] px-8 py-6">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-[#EFF6FF] rounded-xl"><Settings2 className="h-6 w-6 text-[#1A367F]" strokeWidth={2.5} /></div>
-            <div>
-              <h1 className="text-xl font-bold text-[#1E293B] tracking-tight">Gestión de Contratos</h1>
-              <p className="text-[12px] text-[#64748B] font-medium mt-0.5">Administra los contratos e instalaciones</p>
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-[#EFF6FF] rounded-xl"><Settings2 className="h-6 w-6 text-[#1A367F]" strokeWidth={2.5} /></div>
+              <div>
+                <h1 className="text-xl font-bold text-[#1E293B] tracking-tight">Gestión de Contratos</h1>
+                <p className="text-[12px] text-[#64748B] font-medium mt-0.5">Administra los contratos e instalaciones</p>
+              </div>
             </div>
+            <Button onClick={() => setCargaDirectaOpen(true)} className="gap-2">
+              <Zap className="h-4 w-4" aria-hidden="true" />
+              Carga directa
+            </Button>
           </div>
         </div>
 
@@ -165,7 +174,8 @@ const PresupuestosAceptados = () => {
                           <TableCell className="px-6 py-4"><span className="text-[12px] text-[#94A3B8] font-medium">{formatDate(contrato.fecha_instalacion_equipos)}</span></TableCell>
                           <TableCell className="px-6 py-4">
                             <div className="flex items-center gap-2">
-                              {(contrato.doc_contrato || contrato.datos_contrato) && (
+                              {/* Carga directa sin archivo: no hay datos legales para armar el contrato de plantilla */}
+                              {(contrato.doc_contrato || (contrato.datos_contrato && contrato.datos_contrato.origen !== ORIGEN_CARGA_DIRECTA)) && (
                                 <Button
                                   variant="ghost"
                                   size="sm"
@@ -231,6 +241,12 @@ const PresupuestosAceptados = () => {
         open={editOpen}
         onOpenChange={setEditOpen}
         onSaveComplete={fetchContratos}
+      />
+
+      <CargaDirectaDialog
+        open={cargaDirectaOpen}
+        onOpenChange={setCargaDirectaOpen}
+        onCompletado={fetchContratos}
       />
     </>
   );
