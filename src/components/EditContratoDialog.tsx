@@ -74,8 +74,8 @@ const PaymentConfigDialog = ({ open, onConfirm }: PaymentConfigDialogProps) => {
             </Select>
             <p className="text-[11px] text-[#94A3B8] mt-1">
               {metodoCobro === "Inmediato"
-                ? "Se notificará cuando el pago esté en fecha. Cada mes el pago se habilitará el día elegido."
-                : "Se deberá emitir factura cada 1ro de mes antes de confirmar el pago. La primera facturación funciona como pago inmediato."}
+                ? "Un paso por mes: confirmar el pago. El primero vence en la fecha indicada arriba y los siguientes el día del mes que se elija abajo."
+                : "Dos pasos por mes: emitir la factura (se habilita el día 28 del mes anterior y se envía por email al cliente) y luego confirmar el pago. Los pagos vencen el día 1 de cada mes; el primero funciona como pago inmediato. El equipo recibe recordatorios por email el 28 y el 1."}
             </p>
           </div>
 
