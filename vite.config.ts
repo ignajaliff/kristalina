@@ -40,22 +40,71 @@ const versionFilePlugin = (version: string): Plugin => ({
 // build: en Cloudflare un build fallido no reemplaza la versión en producción.
 const REQUIRED_ENV = ["VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY"] as const;
 
-const assertRequiredEnv = (mode: string) => {
+const WHERE_TO_FIX =
+  "En local van en .env (ver .env.example); en Cloudflare, en " +
+  "Worker → Settings → Build → Build Variables and Secrets.";
+
+const decodeJwtPart = (part: string): Record<string, unknown> | null => {
+  try {
+    return JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+};
+
+// Devuelve el motivo por el que la clave no sirve, o null si tiene buena forma.
+// Caso real (2026-11): la clave se pegó en Cloudflare sin su primer carácter,
+// el build pasó y nadie pudo iniciar sesión ("Invalid API key").
+const anonKeyProblem = (url: string, key: string): string | null => {
+  if (key !== key.trim() || /["'\s]/.test(key)) return "tiene espacios o comillas";
+  if (key.startsWith("sb_secret_")) return "es una clave secreta: nunca va en el frontend";
+  if (key.startsWith("sb_publishable_")) return null;
+
+  const parts = key.split(".");
+  const header = parts.length === 3 ? decodeJwtPart(parts[0]) : null;
+  const payload = parts.length === 3 ? decodeJwtPart(parts[1]) : null;
+  if (!header || !payload) return "está incompleta o mal copiada (debe empezar con eyJ)";
+  if (payload.role !== "anon") return `es de rol "${String(payload.role)}": debe ser la anon`;
+
+  const projectRef = new URL(url).hostname.split(".")[0];
+  if (payload.ref !== projectRef) return "es de otro proyecto de Supabase";
+  return null;
+};
+
+const assertRequiredEnv = async (mode: string) => {
   // loadEnv lee .env y también process.env (las Build Variables de Cloudflare).
   const env = loadEnv(mode, process.cwd(), "VITE_");
   const missing = REQUIRED_ENV.filter((key) => !env[key]);
   if (missing.length > 0) {
-    throw new Error(
-      `Faltan variables de entorno: ${missing.join(", ")}. ` +
-        "En local van en .env (ver .env.example); en Cloudflare, en " +
-        "Worker → Settings → Build → Build Variables and Secrets.",
-    );
+    throw new Error(`Faltan variables de entorno: ${missing.join(", ")}. ${WHERE_TO_FIX}`);
+  }
+
+  const url = env.VITE_SUPABASE_URL;
+  const key = env.VITE_SUPABASE_ANON_KEY;
+  const problem = anonKeyProblem(url, key);
+  if (problem) {
+    throw new Error(`VITE_SUPABASE_ANON_KEY ${problem}. ${WHERE_TO_FIX}`);
+  }
+
+  // Última palabra: preguntarle a Supabase. Solo frena si la rechaza de forma
+  // explícita; si Supabase no responde, se avisa y el build sigue.
+  try {
+    const res = await fetch(`${url}/auth/v1/settings`, {
+      headers: { apikey: key },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(`VITE_SUPABASE_ANON_KEY fue rechazada por Supabase. ${WHERE_TO_FIX}`);
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("VITE_")) throw error;
+    console.warn("[env] No se pudo verificar la clave contra Supabase; se continúa.");
   }
 };
 
 // https://vitejs.dev/config/
-export default defineConfig(({ mode, command }) => {
-  if (command === "build") assertRequiredEnv(mode);
+export default defineConfig(async ({ mode, command }) => {
+  if (command === "build") await assertRequiredEnv(mode);
 
   return {
     server: {

@@ -81,6 +81,7 @@ El build **falla a propósito** si faltan `VITE_SUPABASE_URL` o `VITE_SUPABASE_A
 | Gestión de pagos | Completo | `pagos`, `gestion` | Estado de pago al día 28, envío de email |
 | Edificios | Completo | `gestion`, `pagos`, `reportes` | Detalle por edificio, reportes con fotos ilimitadas en PDF, envío por email |
 | Emails | Completo | `emails` | Vía Edge Function `send-email` (no está en este repo) |
+| Recordatorios de facturación | Completo | `pagos`, `gestion`, `emails` | Edge Function `recordatorio-facturas` (no está en este repo) disparada por `pg_cron`: día 28 y día 1, 13:00 UTC |
 | Aviso de versión nueva | Completo | — | `useVersionCheck` + `/version.json` (ver Decisiones técnicas) |
 
 Estados posibles: `Pendiente` / `En desarrollo` / `UI lista` / `Completo`
@@ -163,7 +164,7 @@ Detalle en `ai-pmp/cloudflare-rules.txt`. Antes se deployaba con Docker + nginx 
 * **`@vitejs/plugin-react` (Babel) en vez de `@vitejs/plugin-react-swc`**: el binario nativo de `@swc/core` no cargaba en Workers Builds ("Failed to load native binding"). El bundle de producción es idéntico; no volver a SWC sin probarlo antes en una preview.
 * **`build.target` fijo** en `vite.config.ts` a los navegadores que soportaba Vite 5 (`chrome87`, `safari14`, etc.) para no dejar afuera equipos viejos al subir a Vite 7.
 * **Aviso de versión nueva**: Vite emite `dist/version.json` y embebe la misma versión en el bundle (`__APP_VERSION__`). `public/_headers` sirve `/version.json` con `no-store`; el HTML ya sale de Cloudflare con `max-age=0, must-revalidate`. Si se toca `_headers`, no cachear `/version.json`.
-* **Supabase por variables de entorno**: `src/integrations/supabase/client.ts` lee `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`. `vite.config.ts` frena el build si faltan, así un deploy sin variables nunca reemplaza a producción.
+* **Supabase por variables de entorno**: `src/integrations/supabase/client.ts` lee `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`. `vite.config.ts` frena el build si faltan o si la anon key no sirve (incompleta, con comillas, de otro proyecto, de rol distinto a `anon`, o rechazada por Supabase), así un deploy con variables malas nunca reemplaza a producción. Origen: el 2026-11-18 la clave se cargó en Cloudflare sin su primer carácter y el login dio "Invalid API key".
 * **Excepción a "public/ solo favicon y logo"**: `public/firmaARM.jpg` se queda porque jsPDF la carga por URL para firmar presupuestos, contratos y reportes.
 * **Logo de los emails hardcodeado** a `https://kristalina.nuvvora.com/kristalina-logo.png?v=2` (en `EnviarPresupuestoDialog.tsx`, `GestionPagos.tsx`, `EdificioDetail.tsx`). Si cambia el dominio, cambiar las tres. Los emails enviados antes del 2026-11-18 apuntan a `kristalina.provves.com` y pierden el logo cuando se apague CapRover.
 * **Webhooks n8n** llamados desde el navegador con `mode: "no-cors"` (presupuestos, clientes y pagos): no dependen del dominio. La Edge Function `send-email` tiene CORS `*`: tampoco.
@@ -173,8 +174,8 @@ Detalle en `ai-pmp/cloudflare-rules.txt`. Antes se deployaba con Docker + nginx 
 
 ## Estado actual del desarrollo
 
-**Última sesión**: 2026-11-18
-**Próximo paso**: probar en producción con un usuario real (login, PDFs, emails), confirmar las URLs en Supabase y apagar CapRover.
+**Última sesión**: 2026-11-27
+**Próximo paso**: corregir `VITE_SUPABASE_ANON_KEY` en las Build Variables de Cloudflare y rebuildear; después probar en producción con un usuario real (login, PDFs, emails), confirmar las URLs en Supabase y apagar CapRover.
 
 **Lo que está funcionando**:
 * Todos los módulos de la tabla
@@ -184,6 +185,8 @@ Detalle en `ai-pmp/cloudflare-rules.txt`. Antes se deployaba con Docker + nginx 
 * Apagado de CapRover (después de validar producción)
 
 **Problemas conocidos o deuda técnica**:
+* **Supabase se pausa solo por inactividad** (se pausó del 2026-11-25 al 2026-11-27 tras 7 días sin uso). Pausado no anda el login ni corren los recordatorios de `pg_cron`. Se evita pasando el proyecto a un plan pago.
+* La Edge Function `recordatorio-facturas` tiene el logo hardcodeado a `kristalina.provves.com`: cambiarlo a `kristalina.nuvvora.com` antes de apagar CapRover. Además tiene `verify_jwt: false` (cualquiera puede dispararla).
 * Bucket `presupuestos-pdf` público con `getPublicUrl` (security-rules.txt §3). Pasarlo a privado rompe los links ya enviados por email: requiere plan aparte.
 * Archivos de más de 300 líneas: `EdificioDetail.tsx` (~2200), `GestionPagos.tsx` (~980), `contractPdfGenerator.ts`, `reportPdfGenerator.ts`, `pdfGenerator.ts`, `ProspectForm.tsx`.
 * Bundle principal de ~1,8 MB sin code-splitting (`React.lazy` por página pendiente).
