@@ -116,7 +116,7 @@ const AcceptedQuotes = () => {
                         <TableCell>{quote.prospectos?.adminname}</TableCell>
                         <TableCell>{quote.prospectos?.vendedor || "N/A"}</TableCell>
                         <TableCell>{formatDate(quote.fecha_aprobacion)}</TableCell>
-                        <TableCell><Badge className="bg-emerald-100 text-emerald-800"><CheckCircle className="mr-1 h-3 w-3" />Aceptado</Badge></TableCell>
+                        <TableCell><Badge className="bg-success/10 text-success"><CheckCircle className="mr-1 h-3 w-3" />Aceptado</Badge></TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

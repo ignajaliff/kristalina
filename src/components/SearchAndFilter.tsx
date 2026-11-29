@@ -1,27 +1,24 @@
-
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Filter, X } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
+import { Search, X } from "lucide-react";
+
+interface FilterOption {
+  label: string;
+  key: string;
+  options: Array<{ value: string; label: string }>;
+}
 
 interface SearchAndFilterProps {
   onSearch: (query: string) => void;
-  onFilter: (filters: any) => void;
-  filterOptions?: {
-    label: string;
-    key: string;
-    options: Array<{ value: string; label: string }>;
-  }[];
+  onFilter: (filters: Record<string, string>) => void;
+  filterOptions?: FilterOption[];
   searchPlaceholder?: string;
 }
 
-const SearchAndFilter = ({ 
-  onSearch, 
-  onFilter, 
-  filterOptions = [], 
-  searchPlaceholder = "Buscar..." 
-}: SearchAndFilterProps) => {
+/** Buscador + filtros compactos ("Estado: Todos"). Sin tarjeta: se apoya en el fondo de la página. */
+const SearchAndFilter = ({ onSearch, onFilter, filterOptions = [], searchPlaceholder = "Buscar..." }: SearchAndFilterProps) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
 
@@ -32,11 +29,8 @@ const SearchAndFilter = ({
 
   const handleFilterChange = (key: string, value: string) => {
     const newFilters = { ...activeFilters };
-    if (value === "all") {
-      delete newFilters[key];
-    } else {
-      newFilters[key] = value;
-    }
+    if (value === "all") delete newFilters[key];
+    else newFilters[key] = value;
     setActiveFilters(newFilters);
     onFilter(newFilters);
   };
@@ -51,31 +45,35 @@ const SearchAndFilter = ({
   const hasActiveFilters = searchQuery || Object.keys(activeFilters).length > 0;
 
   return (
-    <div className="bg-white p-4 rounded-lg border border-gray-200 mb-6">
-      <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-          <Input
-            placeholder={searchPlaceholder}
-            value={searchQuery}
-            onChange={(e) => handleSearch(e.target.value)}
-            className="pl-10"
-          />
-        </div>
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+      <div className="relative flex-1">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          placeholder={searchPlaceholder}
+          value={searchQuery}
+          onChange={(e) => handleSearch(e.target.value)}
+          className="h-9 pl-9"
+          aria-label="Buscar"
+        />
+      </div>
 
-        <div className="flex flex-wrap gap-2">
-          {filterOptions.map((option) => (
+      <div className="flex flex-wrap items-center gap-2">
+        {filterOptions.map((option) => {
+          const selected = option.options.find((o) => o.value === activeFilters[option.key]);
+          return (
             <Select
               key={option.key}
               value={activeFilters[option.key] || "all"}
               onValueChange={(value) => handleFilterChange(option.key, value)}
             >
-              <SelectTrigger className="w-[180px]">
-                <Filter className="h-4 w-4 mr-2" />
-                <SelectValue placeholder={option.label} />
+              <SelectTrigger className="h-9 w-auto gap-2 whitespace-nowrap px-3 text-sm" aria-label={`Filtrar por ${option.label.toLowerCase()}`}>
+                <span>
+                  <span className="text-muted-foreground">{option.label}:</span>{" "}
+                  <span className="font-medium text-foreground">{selected?.label ?? "Todos"}</span>
+                </span>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Todos {option.label}</SelectItem>
+                <SelectItem value="all">Todos</SelectItem>
                 {option.options.map((opt) => (
                   <SelectItem key={opt.value} value={opt.value}>
                     {opt.label}
@@ -83,20 +81,15 @@ const SearchAndFilter = ({
                 ))}
               </SelectContent>
             </Select>
-          ))}
+          );
+        })}
 
-          {hasActiveFilters && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={clearAllFilters}
-              className="flex items-center gap-2"
-            >
-              <X className="h-4 w-4" />
-              Limpiar
-            </Button>
-          )}
-        </div>
+        {hasActiveFilters && (
+          <Button variant="ghost" size="sm" onClick={clearAllFilters} className="h-9 gap-1.5 text-muted-foreground">
+            <X className="h-4 w-4" />
+            Limpiar
+          </Button>
+        )}
       </div>
     </div>
   );

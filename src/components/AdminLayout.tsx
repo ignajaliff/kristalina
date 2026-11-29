@@ -7,7 +7,7 @@ const AdminLayout = () => {
   const isMobile = useIsMobile();
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#F8FAFC] font-sans text-[#1E293B]">
+    <div className="flex h-screen overflow-hidden bg-background font-sans text-foreground">
       {!isMobile && <AdminSidebar />}
       <div className="flex-1 flex flex-col overflow-hidden">
         <Outlet />

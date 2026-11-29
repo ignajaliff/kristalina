@@ -6,6 +6,7 @@ import { CheckCircle, Building, User, Calendar } from "lucide-react";
 
 import SearchAndFilter from "@/components/SearchAndFilter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import PageShell from "@/components/layout/PageShell";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
@@ -85,21 +86,10 @@ const SellerAcceptedQuotes = () => {
   ];
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden">
-      <div className="bg-white border-b border-gray-200 px-8 py-6">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-green-100 rounded-lg"><CheckCircle className="h-6 w-6 text-green-600" /></div>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Presupuestos Aceptados</h1>
-            <p className="text-sm text-gray-600 mt-1">
-              Presupuestos aceptados por los clientes
-              {userProfile?.nombre && <span className="ml-2 text-blue-600 font-medium">• Vendedor: {userProfile.nombre}</span>}
-            </p>
-          </div>
-        </div>
-      </div>
-      <div className="flex-1 p-8 overflow-auto">
-        <div className="max-w-6xl mx-auto">
+    <PageShell
+      title="Presupuestos aceptados"
+      description={<>Presupuestos aceptados por los clientes{userProfile?.nombre && <span className="text-foreground"> · Vendedor: {userProfile.nombre}</span>}</>}
+    >
           <SearchAndFilter onSearch={handleSearch} onFilter={handleFilter} filterOptions={filterOptions} searchPlaceholder="Buscar por comunidad, administrador..." />
           {isLoading ? (
             <Card><CardHeader><CardTitle>Cargando...</CardTitle></CardHeader></Card>
@@ -123,7 +113,7 @@ const SellerAcceptedQuotes = () => {
                         <TableCell className="font-medium">{quote.prospectos?.communityname}</TableCell>
                         <TableCell>{quote.prospectos?.adminname}</TableCell>
                         <TableCell>{formatDate(quote.fecha_aprobacion)}</TableCell>
-                        <TableCell><Badge className="bg-emerald-100 text-emerald-800"><CheckCircle className="mr-1 h-3 w-3" />Aceptado</Badge></TableCell>
+                        <TableCell><Badge className="bg-success/10 text-success"><CheckCircle className="mr-1 h-3 w-3" />Aceptado</Badge></TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -131,9 +121,7 @@ const SellerAcceptedQuotes = () => {
               </CardContent>
             </Card>
           )}
-        </div>
-      </div>
-    </div>
+    </PageShell>
   );
 };
 

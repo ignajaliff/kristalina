@@ -1,14 +1,13 @@
 
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
-import { Eye, CheckCircle, Loader2, Building2, Download } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { CheckCircle, ChevronRight, Loader2, Building2, Download } from "lucide-react";
 
 import { Quote } from "@/utils/quoteStorage";
 
-import QuotesTableHeader from "@/components/QuotesTableHeader";
+import PageShell from "@/components/layout/PageShell";
 import SearchAndFilter from "@/components/SearchAndFilter";
-import AcceptQuoteDialog from "@/components/AcceptQuoteDialog";
-import EditDialog from "@/components/EditDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -16,16 +15,14 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
-import { generatePresupuestoPDF } from "@/utils/pdfGenerator";
+import { descargarPresupuesto } from "@/features/presupuestos/quote";
 
 const QuotesTable = () => {
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [filteredQuotes, setFilteredQuotes] = useState<Quote[]>([]);
-  const [selectedQuote, setSelectedQuote] = useState<Quote | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
 
   const fetchQuotes = async () => {
     setIsLoading(true);
@@ -107,9 +104,8 @@ const QuotesTable = () => {
     setFilteredQuotes(filtered);
   };
 
-  const handleAcceptQuote = (quote: Quote) => { setSelectedQuote(quote); setIsDialogOpen(true); };
-  const handleViewQuote = (quote: Quote) => { setSelectedQuote(quote); setIsViewDialogOpen(true); };
-  const handleCloseViewDialog = () => { setIsViewDialogOpen(false); setSelectedQuote(null); };
+  const handleAcceptQuote = (quote: Quote) => navigate(`/admin/quotes/${quote.presupuesto_id}/aceptar`);
+  const handleViewQuote = (quote: Quote) => navigate(`/admin/quotes/${quote.presupuesto_id}`);
 
   const formatDate = (dateString?: string | null): string => {
     if (!dateString) return "n/a";
@@ -117,8 +113,8 @@ const QuotesTable = () => {
   };
 
   const getStatusBadgeColor = (status: string) => {
-    if (status === "Aceptado") return "bg-emerald-50 text-emerald-600 border border-emerald-100 font-bold";
-    return "bg-blue-50 text-[#1A367F] border border-blue-100 font-bold";
+    if (status === "Aceptado") return "bg-success/10 text-success border border-success/20 font-semibold";
+    return "bg-accent text-primary border border-primary/20 font-semibold";
   };
 
   const uniqueVendors = [...new Set(quotes.filter(q => q.vendedor).map(q => q.vendedor))];
@@ -130,93 +126,75 @@ const QuotesTable = () => {
   ];
 
   return (
-    <>
-      <QuotesTableHeader />
-      <div className="flex-1 px-8 pt-8 pb-8 overflow-y-auto">
-        <div className="max-w-[1440px] mx-auto space-y-6">
-          <div className="bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-sm">
-            <SearchAndFilter onSearch={handleSearch} onFilter={handleFilter} filterOptions={filterOptions} searchPlaceholder="Buscar comunidad, dirección o administrador..." />
-          </div>
+    <PageShell title="Presupuestos enviados" description="Supervisa y gestiona las propuestas activas">
+          <SearchAndFilter onSearch={handleSearch} onFilter={handleFilter} filterOptions={filterOptions} searchPlaceholder="Buscar comunidad, dirección o administrador..." />
 
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-dashed border-slate-200">
-              <Loader2 className="h-10 w-10 text-blue-600 animate-spin mb-4" />
-              <p className="text-sm font-bold text-slate-500 uppercase tracking-widest">Sincronizando CRM...</p>
+            <div className="flex flex-col items-center justify-center py-20 bg-card rounded-2xl border border-dashed border-border">
+              <Loader2 className="h-10 w-10 text-primary animate-spin mb-4" />
+              <p className="text-base font-semibold text-muted-foreground">Sincronizando CRM...</p>
             </div>
           ) : filteredQuotes.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-dashed border-slate-200">
-              <div className="p-4 bg-slate-50 rounded-full mb-4"><Building2 className="h-8 w-8 text-slate-300" /></div>
-              <h3 className="text-lg font-bold text-slate-900">No se encontraron registros</h3>
+            <div className="flex flex-col items-center justify-center py-20 bg-card rounded-2xl border border-dashed border-border">
+              <div className="p-4 bg-muted/50 rounded-full mb-4"><Building2 className="h-8 w-8 text-muted-foreground" /></div>
+              <h3 className="text-lg font-semibold text-foreground">No se encontraron registros</h3>
             </div>
           ) : (
-            <Card className="border-[#E2E8F0] shadow-sm overflow-hidden rounded-xl">
+            <Card className="border-border shadow-sm overflow-hidden rounded-xl">
               <CardContent className="p-0">
                 <Table>
-                  <TableHeader className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                  <TableHeader className="bg-muted/50 border-b border-border">
                     <TableRow className="hover:bg-transparent">
-                      <TableHead className="px-6 py-4 text-[10px] font-bold text-[#64748B] uppercase tracking-wider">Comunidad</TableHead>
-                      <TableHead className="px-6 py-4 text-[10px] font-bold text-[#64748B] uppercase tracking-wider">Dirección</TableHead>
-                      <TableHead className="px-6 py-4 text-[10px] font-bold text-[#64748B] uppercase tracking-wider">Administrador</TableHead>
-                      <TableHead className="px-6 py-4 text-[10px] font-bold text-[#64748B] uppercase tracking-wider">Vendedor</TableHead>
-                      <TableHead className="px-6 py-4 text-[10px] font-bold text-[#64748B] uppercase tracking-wider">Estado</TableHead>
-                      <TableHead className="px-6 py-4 text-[10px] font-bold text-[#64748B] uppercase tracking-wider">Fecha</TableHead>
-                      <TableHead className="px-6 py-4 text-[10px] font-bold text-[#64748B] uppercase tracking-wider text-right">Acciones</TableHead>
+                      <TableHead className="px-6 py-4 text-xs font-medium text-muted-foreground">Comunidad</TableHead>
+                      <TableHead className="px-6 py-4 text-xs font-medium text-muted-foreground">Dirección</TableHead>
+                      <TableHead className="px-6 py-4 text-xs font-medium text-muted-foreground">Administrador</TableHead>
+                      <TableHead className="px-6 py-4 text-xs font-medium text-muted-foreground">Vendedor</TableHead>
+                      <TableHead className="px-6 py-4 text-xs font-medium text-muted-foreground">Estado</TableHead>
+                      <TableHead className="px-6 py-4 text-xs font-medium text-muted-foreground">Fecha</TableHead>
+                      <TableHead className="px-6 py-4 text-xs font-medium text-muted-foreground text-right">Acciones</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {filteredQuotes.map((quote) => (
-                      <TableRow key={quote.presupuesto_id || quote.id} className="border-b border-[#F1F5F9] hover:bg-slate-50/50 transition-colors group">
-                        <TableCell className="px-6 py-4"><span className="text-[13px] font-bold text-[#1E293B] tracking-tight">{quote.communityname}</span></TableCell>
-                        <TableCell className="px-6 py-4"><span className="text-[12px] text-[#64748B] font-medium">{quote.buildingaddress || "No registrada"}</span></TableCell>
-                        <TableCell className="px-6 py-4"><span className="text-[13px] font-semibold text-[#1E293B]">{quote.adminname}</span></TableCell>
-                        <TableCell className="px-6 py-4"><span className="text-[12px] text-[#64748B] font-medium">{quote.vendedor || "Sin asignar"}</span></TableCell>
+                      <TableRow
+                        key={quote.presupuesto_id || quote.id}
+                        tabIndex={0}
+                        onClick={() => handleViewQuote(quote)}
+                        onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && handleViewQuote(quote)}
+                        className="border-b border-border hover:bg-muted/50 transition-colors group cursor-pointer focus-visible:bg-muted/50 focus-visible:outline-none"
+                      >
+                        <TableCell className="px-6 py-4"><span className="text-sm font-semibold text-foreground tracking-tight">{quote.communityname}</span></TableCell>
+                        <TableCell className="px-6 py-4"><span className="text-xs text-muted-foreground font-medium">{quote.buildingaddress || "No registrada"}</span></TableCell>
+                        <TableCell className="px-6 py-4"><span className="text-sm font-semibold text-foreground">{quote.adminname}</span></TableCell>
+                        <TableCell className="px-6 py-4"><span className="text-xs text-muted-foreground font-medium">{quote.vendedor || "Sin asignar"}</span></TableCell>
                         <TableCell className="px-6 py-4">
-                          <Badge className={cn("px-2.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-wider shadow-none", getStatusBadgeColor(quote.status))}>{quote.status}</Badge>
+                          <Badge className={cn("px-2.5 py-1 rounded-full text-xs font-medium shadow-none", getStatusBadgeColor(quote.status))}>{quote.status}</Badge>
                         </TableCell>
-                        <TableCell className="px-6 py-4"><span className="text-[12px] text-[#94A3B8] font-medium">{formatDate(quote.created_at)}</span></TableCell>
+                        <TableCell className="px-6 py-4"><span className="text-xs text-muted-foreground font-medium">{formatDate(quote.created_at)}</span></TableCell>
                         <TableCell className="px-6 py-4 text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-[#64748B] hover:text-[#1A367F] hover:bg-[#EFF6FF] rounded-md" onClick={() => handleViewQuote(quote)}>
-                              <Eye className="h-3.5 w-3.5" />
-                            </Button>
+                          <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                             {quote.doc_presupuesto ? (
-                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-[#64748B] hover:text-orange-600 hover:bg-orange-50 rounded-md" title="Descargar presupuesto cargado" onClick={() => window.open(quote.doc_presupuesto, "_blank")}>
+                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-warning hover:bg-warning/10 rounded-md" title="Descargar presupuesto cargado" aria-label="Descargar presupuesto cargado" onClick={() => descargarPresupuesto(quote)}>
                                 <Download className="h-3.5 w-3.5" />
                               </Button>
                             ) : quote.datos_presupuesto ? (
-                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-[#64748B] hover:text-orange-600 hover:bg-orange-50 rounded-md" title="Descargar PDF presupuesto" onClick={() => {
-                                const datos = quote.datos_presupuesto as any;
-                                const blob = generatePresupuestoPDF({
-                                  adminname: quote.adminname,
-                                  adminemail: quote.adminemail,
-                                  communityname: quote.communityname,
-                                  buildingaddress: quote.buildingaddress,
-                                  buildingtype: quote.buildingtype,
-                                  units: quote.units,
-                                  vendedor: quote.vendedor,
-                                }, datos);
-                                const url = URL.createObjectURL(blob);
-                                const a = document.createElement("a");
-                                a.href = url;
-                                a.download = `presupuesto_${quote.communityname}.pdf`;
-                                a.click();
-                                URL.revokeObjectURL(url);
-                              }}>
+                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-warning hover:bg-warning/10 rounded-md" title="Descargar PDF presupuesto" aria-label="Descargar PDF del presupuesto" onClick={() => descargarPresupuesto(quote)}>
                                 <Download className="h-3.5 w-3.5" />
                               </Button>
                             ) : (
-                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-[#94A3B8] cursor-not-allowed opacity-50 rounded-md" title="Sin datos de presupuesto" disabled>
+                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground cursor-not-allowed opacity-50 rounded-md" title="Sin datos de presupuesto" disabled>
                                 <Download className="h-3.5 w-3.5" />
                               </Button>
                             )}
                             {quote.status === "Enviado" && (
-                              <Button size="sm" className="h-8 px-3 bg-[#10B981] hover:bg-[#059669] text-white font-bold text-[10px] uppercase tracking-wider gap-2 rounded-md transition-all active:scale-[0.98]" onClick={() => handleAcceptQuote(quote)}>
-                                <span>Aceptar</span><CheckCircle className="h-3 w-3" strokeWidth={2.5} />
+                              <Button size="sm" className="h-8 px-3 bg-success hover:bg-success/90 text-white font-medium text-xs gap-2 rounded-md transition-all active:scale-[0.98]" onClick={() => handleAcceptQuote(quote)}>
+                                <span>Aceptar</span><CheckCircle className="h-3 w-3" strokeWidth={1.75} />
                               </Button>
                             )}
                             {quote.status === "Aceptado" && (
-                              <div className="h-8 w-8 flex items-center justify-center text-emerald-500"><CheckCircle className="h-4 w-4" /></div>
+                              <div className="h-8 w-8 flex items-center justify-center text-success"><CheckCircle className="h-4 w-4" /></div>
                             )}
+                            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50 transition-colors group-hover:text-foreground" aria-hidden />
                           </div>
                         </TableCell>
                       </TableRow>
@@ -226,11 +204,7 @@ const QuotesTable = () => {
               </CardContent>
             </Card>
           )}
-        </div>
-      </div>
-      <AcceptQuoteDialog quote={selectedQuote} open={isDialogOpen} onOpenChange={setIsDialogOpen} onAcceptComplete={() => { setIsDialogOpen(false); setSelectedQuote(null); fetchQuotes(); }} />
-      <EditDialog isOpen={isViewDialogOpen} onClose={handleCloseViewDialog} record={selectedQuote} onUpdate={fetchQuotes} type="presupuesto" />
-    </>
+    </PageShell>
   );
 };
 

@@ -1,4 +1,5 @@
 import { type ReactNode } from "react";
+import { fieldErrorClass, fieldLabelClass } from "@/components/layout/styles";
 import { useFormContext } from "react-hook-form";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -14,20 +15,8 @@ type CampoNumeroName = ClavesDe<CargaDirectaValues, number>;
 
 type Opcion = { value: string; label: string };
 
-export function Seccion({ titulo, descripcion, children }: { titulo: string; descripcion?: string; children: ReactNode }) {
-  return (
-    <section className="space-y-4">
-      <div className="rounded-md border bg-muted px-3 py-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">{titulo}</h3>
-        {descripcion && <p className="mt-0.5 text-xs text-muted-foreground">{descripcion}</p>}
-      </div>
-      {children}
-    </section>
-  );
-}
-
 export function Fila({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>;
+  return <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">{children}</div>;
 }
 
 type CampoTextoProps = {
@@ -46,16 +35,16 @@ export function CampoTexto({ name, label, placeholder, type = "text", max, multi
       control={control}
       name={name}
       render={({ field }) => (
-        <FormItem>
-          <FormLabel>{label}</FormLabel>
+        <FormItem className="space-y-1.5">
+          <FormLabel className={fieldLabelClass}>{label}</FormLabel>
           <FormControl>
             {multilinea ? (
-              <Textarea placeholder={placeholder} {...field} value={field.value ?? ""} />
+              <Textarea rows={2} className="min-h-[64px] resize-none" placeholder={placeholder} {...field} value={field.value ?? ""} />
             ) : (
-              <Input type={type} max={max} placeholder={placeholder} {...field} value={field.value ?? ""} />
+              <Input className="h-9" type={type} max={max} placeholder={placeholder} {...field} value={field.value ?? ""} />
             )}
           </FormControl>
-          <FormMessage />
+          <FormMessage className={fieldErrorClass} />
         </FormItem>
       )}
     />
@@ -71,10 +60,11 @@ export function CampoNumero({ name, label, placeholder = "0", min = 0, step }: C
       control={control}
       name={name}
       render={({ field }) => (
-        <FormItem>
-          <FormLabel>{label}</FormLabel>
+        <FormItem className="space-y-1.5">
+          <FormLabel className={fieldLabelClass}>{label}</FormLabel>
           <FormControl>
             <Input
+              className="h-9"
               type="number"
               inputMode="decimal"
               min={min}
@@ -88,7 +78,7 @@ export function CampoNumero({ name, label, placeholder = "0", min = 0, step }: C
               onChange={(e) => field.onChange(e.target.value === "" ? undefined : e.target.valueAsNumber)}
             />
           </FormControl>
-          <FormMessage />
+          <FormMessage className={fieldErrorClass} />
         </FormItem>
       )}
     />
@@ -104,11 +94,11 @@ export function CampoSelect({ name, label, opciones, placeholder }: CampoSelectP
       control={control}
       name={name}
       render={({ field }) => (
-        <FormItem>
-          <FormLabel>{label}</FormLabel>
+        <FormItem className="space-y-1.5">
+          <FormLabel className={fieldLabelClass}>{label}</FormLabel>
           <Select value={field.value ?? ""} onValueChange={field.onChange}>
             <FormControl>
-              <SelectTrigger>
+              <SelectTrigger className="h-9">
                 <SelectValue placeholder={placeholder} />
               </SelectTrigger>
             </FormControl>
@@ -120,7 +110,7 @@ export function CampoSelect({ name, label, opciones, placeholder }: CampoSelectP
               ))}
             </SelectContent>
           </Select>
-          <FormMessage />
+          <FormMessage className={fieldErrorClass} />
         </FormItem>
       )}
     />
@@ -134,8 +124,8 @@ export function CampoSwitch({ name, label }: { name: ClavesDe<CargaDirectaValues
       control={control}
       name={name}
       render={({ field }) => (
-        <FormItem className="flex items-center justify-between space-y-0 rounded-md border bg-muted px-3 py-2.5">
-          <FormLabel>{label}</FormLabel>
+        <FormItem className="flex items-center justify-between space-y-0 rounded-lg bg-muted/50 px-4 py-3">
+          <FormLabel className="text-sm font-medium text-foreground">{label}</FormLabel>
           <FormControl>
             <Switch checked={field.value} onCheckedChange={field.onChange} />
           </FormControl>
@@ -149,13 +139,13 @@ type CampoArchivoProps = { id: string; label: string; ayuda: string; onChange: (
 
 export function CampoArchivo({ id, label, ayuda, onChange }: CampoArchivoProps) {
   return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className={fieldLabelClass}>{label}</Label>
       <Input
         id={id}
         type="file"
         accept=".pdf,.doc,.docx"
-        className="text-xs"
+        className="h-9 text-xs"
         onChange={(e) => onChange(e.target.files?.[0] ?? null)}
       />
       <p className="text-xs text-muted-foreground">{ayuda}</p>

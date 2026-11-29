@@ -1,31 +1,31 @@
 
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
-import { Eye, CheckCircle, FileText, Download } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Eye, CheckCircle, Download } from "lucide-react";
 
 import { Quote } from "@/utils/quoteStorage";
 
-import AcceptQuoteDialog from "@/components/AcceptQuoteDialog";
-import EditDialog from "@/components/EditDialog";
 import SearchAndFilter from "@/components/SearchAndFilter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import PageShell from "@/components/layout/PageShell";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { generatePresupuestoPDF } from "@/utils/pdfGenerator";
+import { descargarPresupuesto } from "@/features/presupuestos/quote";
 
 const SellerQuotes = () => {
   const { toast } = useToast();
   const { userProfile } = useAuth();
+  const navigate = useNavigate();
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [filteredQuotes, setFilteredQuotes] = useState<Quote[]>([]);
-  const [selectedQuote, setSelectedQuote] = useState<Quote | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
+
+  const verPresupuesto = (quote: Quote) => navigate(`/seller/quotes/${quote.presupuesto_id}`);
 
   const fetchQuotes = async () => {
     if (!userProfile?.id) return;
@@ -121,23 +121,10 @@ const SellerQuotes = () => {
   ];
 
   return (
-    <>
-      <div className="bg-white border-b border-gray-200 px-8 py-6">
-        <div className="bg-white border-b border-gray-200 px-8 py-6">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-blue-100 rounded-lg"><FileText className="h-6 w-6 text-blue-600" /></div>
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">Presupuestos Enviados</h1>
-              <p className="text-sm text-gray-600 mt-1">
-                Gestiona tus presupuestos enviados
-                {userProfile?.nombre && <span className="ml-2 text-blue-600 font-medium">• Vendedor: {userProfile.nombre}</span>}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex-1 p-8 overflow-auto">
-          <div className="max-w-6xl mx-auto">
+    <PageShell
+      title="Presupuestos enviados"
+      description={<>Gestiona tus presupuestos enviados{userProfile?.nombre && <span className="text-foreground"> · Vendedor: {userProfile.nombre}</span>}</>}
+    >
             <SearchAndFilter onSearch={handleSearch} onFilter={handleFilter} filterOptions={filterOptions} searchPlaceholder="Buscar por comunidad, administrador, dirección..." />
 
             {isLoading ? (
@@ -161,7 +148,13 @@ const SellerQuotes = () => {
                     </TableHeader>
                     <TableBody>
                       {filteredQuotes.map((quote) => (
-                        <TableRow key={quote.presupuesto_id || quote.id}>
+                        <TableRow
+                          key={quote.presupuesto_id || quote.id}
+                          tabIndex={0}
+                          onClick={() => verPresupuesto(quote)}
+                          onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && verPresupuesto(quote)}
+                          className="cursor-pointer focus-visible:bg-muted/50 focus-visible:outline-none"
+                        >
                           <TableCell className="font-medium">{quote.communityname}</TableCell>
                           <TableCell>{quote.adminname}</TableCell>
                           <TableCell>{quote.datos_presupuesto ? 'Cotizado' : 'Pendiente'}</TableCell>
@@ -174,38 +167,21 @@ const SellerQuotes = () => {
                             </Badge>
                           </TableCell>
                           <TableCell>
-                            <div className="flex gap-2">
-                              <Button variant="outline" size="sm" onClick={() => { setSelectedQuote(quote); setIsViewDialogOpen(true); }}>
+                            <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
+                              <Button variant="outline" size="sm" onClick={() => verPresupuesto(quote)}>
                                 <Eye className="mr-1 h-4 w-4" /> Ver
                               </Button>
                               {quote.doc_presupuesto ? (
-                                <Button variant="outline" size="sm" title="Descargar presupuesto cargado" onClick={() => window.open(quote.doc_presupuesto, "_blank")}>
+                                <Button variant="outline" size="sm" title="Descargar presupuesto cargado" onClick={() => descargarPresupuesto(quote)}>
                                   <Download className="mr-1 h-4 w-4" /> PDF
                                 </Button>
                               ) : quote.datos_presupuesto && (
-                                <Button variant="outline" size="sm" title="Descargar PDF" onClick={() => {
-                                  const datos = quote.datos_presupuesto as any;
-                                  const blob = generatePresupuestoPDF({
-                                    adminname: quote.adminname,
-                                    adminemail: quote.adminemail,
-                                    communityname: quote.communityname,
-                                    buildingaddress: quote.buildingaddress,
-                                    buildingtype: quote.buildingtype,
-                                    units: quote.units,
-                                    vendedor: quote.vendedor,
-                                  }, datos);
-                                  const url = URL.createObjectURL(blob);
-                                  const a = document.createElement("a");
-                                  a.href = url;
-                                  a.download = `presupuesto_${quote.communityname}.pdf`;
-                                  a.click();
-                                  URL.revokeObjectURL(url);
-                                }}>
+                                <Button variant="outline" size="sm" title="Descargar PDF" onClick={() => descargarPresupuesto(quote)}>
                                   <Download className="mr-1 h-4 w-4" /> PDF
                                 </Button>
                               )}
                               {quote.status === "Enviado" && (
-                                <Button variant="default" size="sm" onClick={() => { setSelectedQuote(quote); setIsDialogOpen(true); }}>
+                                <Button variant="default" size="sm" onClick={() => navigate(`/seller/quotes/${quote.presupuesto_id}/aceptar`)}>
                                   <CheckCircle className="mr-1 h-4 w-4" /> Aceptar
                                 </Button>
                               )}
@@ -218,12 +194,7 @@ const SellerQuotes = () => {
                 </CardContent>
               </Card>
             )}
-          </div>
-        </div>
-      </div>
-      <AcceptQuoteDialog quote={selectedQuote} open={isDialogOpen} onOpenChange={setIsDialogOpen} onAcceptComplete={() => { setIsDialogOpen(false); setSelectedQuote(null); fetchQuotes(); }} />
-      <EditDialog isOpen={isViewDialogOpen} onClose={() => { setIsViewDialogOpen(false); setSelectedQuote(null); }} record={selectedQuote} onUpdate={fetchQuotes} type="presupuesto" />
-    </>
+    </PageShell>
   );
 };
 
