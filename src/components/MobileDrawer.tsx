@@ -1,32 +1,34 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Menu } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Drawer, DrawerContent, DrawerTrigger } from "@/components/ui/drawer";
-import AdminSidebar from "./AdminSidebar";
-import SellerSidebar from "./SellerSidebar";
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import AppSidebar from "@/components/layout/AppSidebar";
 
+/** Menú en celular: botón hamburguesa que abre el mismo menú lateral en un panel. */
 const MobileDrawer = () => {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
-  const Sidebar = pathname.startsWith("/seller") ? SellerSidebar : AdminSidebar;
 
   // Cerrar el menú al navegar a otra página
   useEffect(() => setOpen(false), [pathname]);
 
   return (
-    <Drawer open={open} onOpenChange={setOpen}>
-      <DrawerTrigger asChild>
-        <Button size="icon" variant="ghost" className="h-9 w-9 text-muted-foreground md:hidden" aria-label="Abrir menú">
-          <Menu className="h-5 w-5" />
-        </Button>
-      </DrawerTrigger>
-      <DrawerContent className="h-[80vh]">
-        <div className="h-full overflow-hidden [&>aside]:w-full [&>aside]:border-r-0">
-          <Sidebar />
-        </div>
-      </DrawerContent>
-    </Drawer>
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <button
+          type="button"
+          aria-label="Abrir menú"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-input bg-card text-foreground"
+        >
+          <Menu className="h-[18px] w-[18px]" strokeWidth={1.75} />
+        </button>
+      </SheetTrigger>
+      <SheetContent side="left" className="w-[292px] max-w-[88vw] border-0 bg-transparent p-0 shadow-none sm:max-w-[292px] [&>button]:hidden">
+        <SheetTitle className="sr-only">Menú</SheetTitle>
+        <SheetDescription className="sr-only">Navegación principal del sistema</SheetDescription>
+        <AppSidebar className="pr-3 [&>aside]:w-full" />
+      </SheetContent>
+    </Sheet>
   );
 };
 

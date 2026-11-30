@@ -24,11 +24,11 @@ export const TIPOS_EDIFICIO = [
   { value: "Industria", label: "Industria" },
 ];
 
-/** Colores del badge de estado (tokens del sistema). */
-export const estadoBadgeClass = (estado: string | null) => {
-  if (estado === "Primer Contacto") return "border-primary/20 bg-accent text-primary hover:bg-accent";
-  if (estado === "Segundo Contacto") return "border-warning/30 bg-warning/10 text-warning hover:bg-warning/10";
-  return "border-border bg-muted text-muted-foreground hover:bg-muted";
+/** Tono de la píldora de estado (`StatusPill`): color del servicio, ámbar o neutro. */
+export const estadoTone = (estado: string | null): "primary" | "warning" | "neutral" => {
+  if (estado === "Primer Contacto") return "primary";
+  if (estado === "Segundo Contacto") return "warning";
+  return "neutral";
 };
 
 export const tipoEdificioLabel = (value: string) => TIPOS_EDIFICIO.find((t) => t.value === value)?.label ?? value;

@@ -1,148 +1,181 @@
-import { Mail } from "lucide-react";
+import type { ReactNode } from "react";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { fieldLabelClass } from "@/components/layout/styles";
 import { cn } from "@/lib/utils";
 import { parseContactos } from "../reportes/reporteEmail";
 import type { Edificio } from "../hooks/useEdificio";
 import type { ReporteFormValues } from "../reportes/crearReporte";
+import Segmented from "./PagoSegmented";
 
 interface SectionProps {
   form: ReporteFormValues;
   set: <K extends keyof ReporteFormValues>(field: K, value: ReporteFormValues[K]) => void;
 }
 
-const Requerido = () => <span className="text-destructive"> *</span>;
+interface CampoProps {
+  id: string;
+  label: string;
+  required?: boolean;
+  /** Falta un dato obligatorio (después de intentar avanzar). */
+  invalid?: boolean;
+  className?: string;
+  children: ReactNode;
+}
 
-/** Efectividad de la solución y condición general del equipo. */
-export const ReporteEvaluacionFields = ({ form, set }: SectionProps) => (
-  <div className="space-y-4">
-    <div className="space-y-1.5">
-      <Label htmlFor="rep-efectividad" className={fieldLabelClass}>Evaluación de efectividad de la solución<Requerido /></Label>
-      <Select value={form.efectividad} onValueChange={(v) => set("efectividad", v)}>
-        <SelectTrigger id="rep-efectividad" className="h-9"><SelectValue placeholder="Selecciona una opción" /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="Efectiva">Efectiva</SelectItem>
-          <SelectItem value="En observación">En observación</SelectItem>
-          <SelectItem value="Requiere Ajustes">Requiere Ajustes</SelectItem>
-        </SelectContent>
-      </Select>
-      <Textarea
-        placeholder="Comentario sobre la efectividad..."
-        value={form.efectividadComentario}
-        onChange={(e) => set("efectividadComentario", e.target.value)}
-        className="min-h-[60px]"
-        aria-label="Comentario sobre la efectividad"
-      />
-    </div>
-    <div className="space-y-1.5">
-      <Label htmlFor="rep-condicion" className={fieldLabelClass}>Condición general<Requerido /></Label>
-      <Select value={form.condicionGeneral} onValueChange={(v) => set("condicionGeneral", v)}>
-        <SelectTrigger id="rep-condicion" className="h-9"><SelectValue placeholder="Selecciona una opción" /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="Óptima">Óptima</SelectItem>
-          <SelectItem value="Buena">Buena</SelectItem>
-          <SelectItem value="Regular">Regular</SelectItem>
-          <SelectItem value="Deficiente">Deficiente</SelectItem>
-        </SelectContent>
-      </Select>
-    </div>
-    <div className="space-y-1.5">
-      <Label htmlFor="rep-funcionamiento" className={fieldLabelClass}>Funcionamiento</Label>
-      <Textarea id="rep-funcionamiento" placeholder="Describe el funcionamiento..." value={form.funcionamiento} onChange={(e) => set("funcionamiento", e.target.value)} className="min-h-[60px]" />
-    </div>
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <div className="space-y-1.5">
-        <Label htmlFor="rep-fecha-revision" className={fieldLabelClass}>Fecha de revisión</Label>
-        <Input id="rep-fecha-revision" type="date" className="h-9" value={form.fechaRevision} onChange={(e) => set("fechaRevision", e.target.value)} />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="rep-revisado-por" className={fieldLabelClass}>Revisado por</Label>
-        <Input id="rep-revisado-por" className="h-9" placeholder="Nombre del revisor" value={form.revisadoPor} onChange={(e) => set("revisadoPor", e.target.value)} />
-      </div>
-    </div>
+const Campo = ({ id, label, required, invalid, className, children }: CampoProps) => (
+  <div className={cn("flex min-w-0 flex-col gap-[5px]", className)}>
+    <label htmlFor={id} className={cn("text-[12.5px] font-medium", invalid ? "text-destructive" : "text-subtle")}>
+      {label}
+      {required && <span className="text-destructive"> *</span>}
+    </label>
+    {children}
+    {invalid && <p className="text-xs text-destructive">Elige una opción para continuar.</p>}
   </div>
 );
 
+/** Efectividad de la solución y condición general del equipo. En celular el comentario va justo debajo de la efectividad. */
+export const ReporteEvaluacionFields = ({ form, set, showErrors }: SectionProps & { showErrors?: boolean }) => {
+  const faltaEfectividad = !!showErrors && !form.efectividad;
+  const faltaCondicion = !!showErrors && !form.condicionGeneral;
+  return (
+    <div className="grid grid-cols-1 gap-x-3 gap-y-3.5 sm:grid-cols-2">
+      <Campo id="rep-efectividad" className="sm:order-1" label="Evaluación de efectividad de la solución" required invalid={faltaEfectividad}>
+        <Select value={form.efectividad} onValueChange={(v) => set("efectividad", v)}>
+          <SelectTrigger id="rep-efectividad" aria-invalid={faltaEfectividad} className={cn(faltaEfectividad && "border-destructive bg-destructive-soft")}>
+            <SelectValue placeholder="Selecciona una opción" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="Efectiva">Efectiva</SelectItem>
+            <SelectItem value="En observación">En observación</SelectItem>
+            <SelectItem value="Requiere Ajustes">Requiere ajustes</SelectItem>
+          </SelectContent>
+        </Select>
+      </Campo>
+      <Campo id="rep-efectividad-comentario" className="sm:order-3" label="Comentario sobre la efectividad">
+        <Textarea
+          id="rep-efectividad-comentario"
+          placeholder="Comentario sobre la efectividad..."
+          value={form.efectividadComentario}
+          onChange={(e) => set("efectividadComentario", e.target.value)}
+          className="min-h-[76px] resize-none"
+        />
+      </Campo>
+      <Campo id="rep-condicion" className="sm:order-2" label="Condición general" required invalid={faltaCondicion}>
+        <Select value={form.condicionGeneral} onValueChange={(v) => set("condicionGeneral", v)}>
+          <SelectTrigger id="rep-condicion" aria-invalid={faltaCondicion} className={cn(faltaCondicion && "border-destructive bg-destructive-soft")}>
+            <SelectValue placeholder="Selecciona una opción" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="Óptima">Óptima</SelectItem>
+            <SelectItem value="Buena">Buena</SelectItem>
+            <SelectItem value="Regular">Regular</SelectItem>
+            <SelectItem value="Deficiente">Deficiente</SelectItem>
+          </SelectContent>
+        </Select>
+      </Campo>
+      <Campo id="rep-funcionamiento" className="sm:order-4" label="Funcionamiento">
+        <Textarea
+          id="rep-funcionamiento"
+          placeholder="Describe el funcionamiento..."
+          value={form.funcionamiento}
+          onChange={(e) => set("funcionamiento", e.target.value)}
+          className="min-h-[76px] resize-none"
+        />
+      </Campo>
+      <Campo id="rep-fecha-revision" className="sm:order-5" label="Fecha de revisión">
+        <Input id="rep-fecha-revision" type="date" value={form.fechaRevision} onChange={(e) => set("fechaRevision", e.target.value)} />
+      </Campo>
+      <Campo id="rep-revisado-por" className="sm:order-6" label="Revisado por">
+        <Input id="rep-revisado-por" placeholder="Nombre del revisor" value={form.revisadoPor} onChange={(e) => set("revisadoPor", e.target.value)} />
+      </Campo>
+    </div>
+  );
+};
+
 export const ReporteMantenimientoFields = ({ form, set }: SectionProps) => (
-  <div className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/50 px-4 py-3">
-      <p className="text-sm font-medium text-foreground">¿Requiere mantenimiento la solución?</p>
-      <div className="flex items-center gap-4">
-        <label className="flex cursor-pointer items-center gap-1.5">
-          <input type="radio" name="mantenimiento" checked={form.requiereMantenimiento} onChange={() => set("requiereMantenimiento", true)} className="accent-primary" />
-          <span className="text-sm">Sí</span>
-        </label>
-        <label className="flex cursor-pointer items-center gap-1.5">
-          <input type="radio" name="mantenimiento" checked={!form.requiereMantenimiento} onChange={() => set("requiereMantenimiento", false)} className="accent-primary" />
-          <span className="text-sm">No</span>
-        </label>
-      </div>
+  <div className="grid grid-cols-1 gap-x-3 gap-y-3.5 sm:grid-cols-2">
+    <div className="flex min-w-0 flex-col gap-[5px] sm:col-span-2">
+      <span className="text-[12.5px] font-medium text-subtle">¿Requiere mantenimiento la solución?</span>
+      <Segmented<boolean>
+        label="¿Requiere mantenimiento la solución?"
+        value={form.requiereMantenimiento}
+        onChange={(v) => set("requiereMantenimiento", v)}
+        options={[
+          { value: true, label: "Sí" },
+          { value: false, label: "No" },
+        ]}
+        className="sm:max-w-[280px]"
+      />
     </div>
-    <div className="space-y-1.5">
-      <Label htmlFor="rep-detalle-mant" className={fieldLabelClass}>Detalle de mantenimiento</Label>
-      <Textarea id="rep-detalle-mant" placeholder="Detalle del mantenimiento requerido..." value={form.detalleMantenimiento} onChange={(e) => set("detalleMantenimiento", e.target.value)} className="min-h-[60px]" />
-    </div>
-    <div className="space-y-1.5">
-      <Label htmlFor="rep-fecha-mant" className={fieldLabelClass}>Fecha próxima de mantenimiento</Label>
-      <Input id="rep-fecha-mant" type="date" className="h-9" value={form.fechaProximaMantenimiento} onChange={(e) => set("fechaProximaMantenimiento", e.target.value)} />
-    </div>
+    <Campo id="rep-detalle-mant" label="Detalle de mantenimiento" className="sm:col-span-2">
+      <Textarea
+        id="rep-detalle-mant"
+        placeholder="Detalle del mantenimiento requerido..."
+        value={form.detalleMantenimiento}
+        onChange={(e) => set("detalleMantenimiento", e.target.value)}
+        className="min-h-[96px] resize-none"
+      />
+    </Campo>
+    <Campo id="rep-fecha-mant" label="Fecha próxima de mantenimiento">
+      <Input id="rep-fecha-mant" type="date" value={form.fechaProximaMantenimiento} onChange={(e) => set("fechaProximaMantenimiento", e.target.value)} />
+    </Campo>
   </div>
 );
 
 export const ReporteCierreFields = ({ form, set }: SectionProps) => (
-  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-    <div className="space-y-1.5">
-      <Label htmlFor="rep-observaciones" className={fieldLabelClass}>Observaciones generales</Label>
-      <Textarea id="rep-observaciones" placeholder="Observaciones generales del reporte..." value={form.observacionesGenerales} onChange={(e) => set("observacionesGenerales", e.target.value)} className="min-h-[80px]" />
-    </div>
-    <div className="space-y-1.5">
-      <Label htmlFor="rep-conclusion" className={fieldLabelClass}>Conclusión</Label>
-      <Textarea id="rep-conclusion" placeholder="Conclusión del reporte..." value={form.conclusion} onChange={(e) => set("conclusion", e.target.value)} className="min-h-[80px]" />
-    </div>
+  <div className="grid grid-cols-1 gap-x-3 gap-y-3.5 lg:grid-cols-2">
+    <Campo id="rep-observaciones" label="Observaciones generales">
+      <Textarea
+        id="rep-observaciones"
+        placeholder="Observaciones generales del reporte..."
+        value={form.observacionesGenerales}
+        onChange={(e) => set("observacionesGenerales", e.target.value)}
+        className="min-h-[150px] resize-none"
+      />
+    </Campo>
+    <Campo id="rep-conclusion" label="Conclusión">
+      <Textarea
+        id="rep-conclusion"
+        placeholder="Conclusión del reporte..."
+        value={form.conclusion}
+        onChange={(e) => set("conclusion", e.target.value)}
+        className="min-h-[150px] resize-none"
+      />
+    </Campo>
   </div>
 );
 
-/** Enviar por email (Sí/No): se envía a los contactos agendados del edificio. */
+/** Enviar por email (Sí/No): se envía a los contactos de Reportes del edificio. */
 export const ReporteEnvioEmail = ({ item, enviarEmail, onChange }: { item: Pick<Edificio, "contacto_automatizaciones" | "adminemail">; enviarEmail: boolean; onChange: (v: boolean) => void }) => {
   const contactos = parseContactos(item.contacto_automatizaciones);
   const admin = (item.adminemail || "").trim();
+  const destinatarios = contactos.length > 0 ? contactos.map((c) => ({ nombre: c.nombre || "—", email: c.email })) : admin ? [{ nombre: "Administrador", email: admin }] : [];
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <Label htmlFor="rep-enviar-email" className="text-sm font-medium text-foreground">Enviar reporte por email</Label>
-        <div className="flex shrink-0 items-center gap-2">
-          <span className={cn("text-xs font-medium", !enviarEmail ? "text-foreground" : "text-muted-foreground")}>No</span>
-          <Switch id="rep-enviar-email" checked={enviarEmail} onCheckedChange={onChange} />
-          <span className={cn("text-xs font-medium", enviarEmail ? "text-primary" : "text-muted-foreground")}>Sí</span>
-        </div>
+        <label htmlFor="rep-enviar-email" className="text-sm font-medium text-foreground">Enviar reporte por email</label>
+        <Switch id="rep-enviar-email" checked={enviarEmail} onCheckedChange={onChange} />
       </div>
-      {contactos.length > 0 ? (
-        <div className="space-y-1.5">
-          <p className="text-xs text-muted-foreground">
-            Se enviará a los contactos agendados en <span className="font-medium text-foreground">Contacto Automatizaciones</span>:
+      {destinatarios.length > 0 ? (
+        <>
+          <p className="text-[12.5px] leading-[18px] text-muted-foreground">
+            {contactos.length > 0 ? "Se enviará a los contactos de Reportes:" : "No hay contactos de Reportes. Se enviará al email del administrador:"}
           </p>
-          <div className="flex flex-wrap gap-1.5">
-            {contactos.map((c, i) => (
-              <span key={`${c.email}-${i}`} className="inline-flex max-w-full items-center gap-1.5 rounded-md border bg-muted/50 px-2 py-1 text-xs">
-                <Mail className="h-3 w-3 shrink-0 text-muted-foreground" />
-                <span className="font-medium text-foreground">{c.nombre || "—"}</span>
-                <span className="truncate text-muted-foreground">{c.email}</span>
-              </span>
+          <ul className="flex flex-wrap gap-1.5">
+            {destinatarios.map((d, i) => (
+              <li key={`${d.email}-${i}`} className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full bg-muted px-2.5 text-[12.5px] shadow-[inset_0_0_0_1px_hsl(var(--line))]">
+                <span className="shrink-0 font-medium text-foreground">{d.nombre}</span>
+                <span className="truncate text-muted-foreground">{d.email}</span>
+              </li>
             ))}
-          </div>
-        </div>
-      ) : admin ? (
-        <p className="text-xs text-muted-foreground">
-          No hay contactos agendados en <span className="font-medium text-foreground">Contacto Automatizaciones</span>. Se enviará al email del administrador (<span className="font-medium text-foreground">{admin}</span>).
-        </p>
+          </ul>
+        </>
       ) : (
-        <p className="text-xs text-destructive">
-          No hay contactos agendados ni email del administrador. Agregá contactos en "Contacto Automatizaciones" para poder enviar.
+        <p className="text-[12.5px] leading-[18px] text-destructive">
+          No hay contactos de Reportes ni email del administrador. Agrega contactos en la pestaña Información del edificio para poder enviar.
         </p>
       )}
     </div>

@@ -41,7 +41,7 @@ Este proyecto respeta estrictamente los siguientes documentos. Leerlos antes de 
 
 * React 18.3 + Vite 7 + TypeScript (`strict: false`, heredado)
 * Node.js 22 LTS (fijado en `.nvmrc`)
-* Tailwind CSS v3.4 + postcss (`tailwind.config.ts`) + shadcn/ui
+* Tailwind CSS v3.4 + postcss (`tailwind.config.ts`) + shadcn/ui. Tipografía Geist (Google Fonts, en `index.html`)
 * Supabase (auth + base de datos + storage + Edge Function `send-email`)
 * TanStack React Query
 * React Hook Form + Zod
@@ -60,7 +60,7 @@ nvm use              → usar el Node de .nvmrc (22). Correrlo antes de build o 
 npm run dev          → servidor de desarrollo en http://localhost:8080
 npm run build        → tsc -b + vite build (debe pasar sin errores antes de entregar). Es el mismo build que corre Cloudflare
 npx tsc --noEmit -p tsconfig.app.json → verificación de tipos (correr antes de entregar cualquier cambio)
-npm run lint         → linter (tiene ~145 problemas heredados; no sumar nuevos)
+npm run lint         → linter (tiene ~52 problemas heredados; no sumar nuevos)
 npm run deploy       → build + wrangler deploy manual. SOLO si el usuario lo pide: producción se deploya por push a main
 ```
 
@@ -73,12 +73,12 @@ El build **falla a propósito** si faltan `VITE_SUPABASE_URL` o `VITE_SUPABASE_A
 | Módulo | Estado | Tablas Supabase | Notas |
 |--------|--------|-----------------|-------|
 | Auth y roles | Completo | `user_roles` | Login email + contraseña. Rutas `/admin/*` (administrador) y `/seller/*` (vendedor) con `ProtectedRoute` |
-| Dashboard | Completo | `presupuestos`, `prospectos`, `contratos`, `gestion` | Admin y vendedor tienen el suyo |
-| Prospectos | Completo | `prospectos` | Alta desde admin y vendedor |
+| Dashboard | Completo | `presupuestos`, `prospectos`, `contratos`, `gestion`, `pagos` | Panel global (`/admin/global`, primera pantalla del admin), dashboard por servicio y dashboard del vendedor. Código en `src/features/dashboard/`. Solo K-1 tiene datos; Klean y Katharos se muestran vacíos |
+| Captura cliente | Completo | `prospectos` | Asistente de 4 pasos compartido por admin y vendedor. Código en `src/features/prospectos/captura/` |
 | Prospectos | Completo | `prospectos` | Admin: lista `/admin/clientes` (en el menú "Prospectos"), detalle editable `/admin/clientes/:id` y envío de presupuesto `/admin/clientes/:id/presupuesto`. Código en `src/features/prospectos/`. El vendedor usa las mismas páginas bajo `/seller/clientes` |
 | Presupuestos | Completo | `presupuestos` | PDF con jsPDF, se sube al bucket `presupuestos-pdf` y se envía por email / webhook n8n |
-| Presupuestos aceptados y contratos | Completo | `presupuestos`, `contratos` | Aceptación genera contrato (PDF) |
-| Carga directa de cliente | Completo | `prospectos`, `presupuestos`, `contratos` | Página `/admin/accepted-quotes/carga-directa` (botón en Gestión de Contratos). Crea cliente + presupuesto aceptado + contrato en un paso. Código en `src/features/contratos/` |
+| Presupuestos y contratos | Completo | `presupuestos`, `contratos` | Un solo CRM en `/admin/presupuestos` (y `/seller/presupuestos`): lista por etapas, detalle con línea de tiempo, aceptar presupuesto (genera contrato en PDF) y configuración de pagos |
+| Carga directa de cliente | Completo | `prospectos`, `presupuestos`, `contratos` | Página `/admin/presupuestos/carga-directa` (botón en Presupuestos y contratos). Crea cliente + presupuesto aceptado + contrato en un paso. Código en `src/features/contratos/` |
 | Gestión de pagos | Completo | `pagos`, `gestion` | Estado de pago al día 28, envío de email |
 | Edificios | Completo | `gestion`, `pagos`, `reportes` | Detalle por edificio, reportes con fotos ilimitadas en PDF, envío por email |
 | Emails | Completo | `emails` | Vía Edge Function `send-email` (no está en este repo) |
@@ -94,33 +94,32 @@ Cada pantalla es un archivo de `src/pages/`. Rutas en `src/App.tsx`.
 | Pantalla | Ruta | Archivo |
 |----------|------|---------|
 | Login | `/login` | `Login.tsx` |
-| Dashboard admin | `/admin` | `AdminDashboard.tsx` |
+| Panel global (3 servicios) | `/admin/global` | `DashboardGlobal.tsx` |
+| Dashboard Kristalina K-1 | `/admin` | `AdminDashboard.tsx` |
+| Dashboard Klean / Katharos | `/admin/servicio/:servicio` | `DashboardServicio.tsx` |
 | Dashboard vendedor | `/seller`, `/seller/dashboard` | `SellerDashboardMain.tsx` |
 | Captura cliente (admin) | `/admin/prospects` | `ProspectForm.tsx` |
 | Captura cliente (vendedor) | `/seller/prospects` | `SellerProspects.tsx` |
 | Prospectos: lista | `/admin/clientes`, `/seller/clientes` | `Clientes.tsx` |
 | Prospecto: detalle y edición | `…/clientes/:id` | `ProspectoDetalle.tsx` |
 | Enviar presupuesto | `…/clientes/:id/presupuesto` | `EnviarPresupuesto.tsx` |
-| Presupuestos enviados: lista | `/admin/quotes` · `/seller/quotes` | `QuotesTable.tsx` · `SellerQuotes.tsx` |
-| Presupuesto: detalle | `…/quotes/:id` | `PresupuestoDetalle.tsx` |
-| Aceptar presupuesto (genera contrato) | `…/quotes/:id/aceptar` | `AceptarPresupuesto.tsx` |
-| Gestión de contratos: lista | `/admin/accepted-quotes` | `PresupuestosAceptados.tsx` |
-| Presupuestos aceptados (vendedor) | `/seller/accepted-quotes` | `SellerAcceptedQuotes.tsx` |
-| Contrato: modificar estados | `/admin/accepted-quotes/:id/editar` | `EditarContrato.tsx` |
-| Carga directa de cliente | `/admin/accepted-quotes/carga-directa` | `CargaDirecta.tsx` |
+| Presupuestos y contratos: lista | `/admin/presupuestos`, `/seller/presupuestos` | `Presupuestos.tsx` |
+| Presupuesto y contrato: detalle | `…/presupuestos/:id` (id del presupuesto) | `PresupuestoDetalle.tsx` |
+| Aceptar presupuesto (genera contrato) | `…/presupuestos/:id/aceptar` | `AceptarPresupuesto.tsx` |
+| Configuración de pagos (migra a Gestión) | `/admin/presupuestos/:id/pagos` | `ConfigurarPagos.tsx` |
+| Carga directa de cliente | `/admin/presupuestos/carga-directa` | `CargaDirecta.tsx` |
 | Gestión de pagos: lista | `/admin/gestion` | `GestionPagos.tsx` |
-| Registrar edificio | `/admin/gestion/nuevo` | `RegistrarEdificio.tsx` |
-| Editar gestión | `/admin/gestion/:id/editar` | `EditarGestion.tsx` |
+| Detalle del edificio en pagos (fecha e historial) | `/admin/gestion/:id/editar` | `EditarGestion.tsx` |
 | Confirmar pago | `/admin/gestion/:id/pagos/:mes/confirmar` | `ConfirmarPago.tsx` |
 | Emitir factura | `/admin/gestion/:id/pagos/:mes/emitir-factura` | `EmitirFactura.tsx` |
 | Gestión de edificios: lista | `/admin/edificios` | `GestionEdificiosNew.tsx` |
 | Edificio: detalle (pestañas `?tab=`) | `/admin/edificios/:id` | `EdificioDetail.tsx` |
-| Pago: detalle y estado | `/admin/edificios/:id/pagos/:mes` | `PagoDetalle.tsx` |
+| Pago del mes | `/admin/edificios/:id/pagos/:mes` | `PagoDetalle.tsx` |
 | Cargar factura de un pago | `/admin/edificios/:id/pagos/factura` | `CargarFacturaPago.tsx` |
-| Nuevo reporte | `/admin/edificios/:id/reportes/nuevo` | `NuevoReporte.tsx` |
+| Nuevo reporte (asistente) | `/admin/edificios/:id/reportes/nuevo` | `NuevoReporte.tsx` |
 | Página no encontrada | `*` | `NotFound.tsx` |
 
-Sin ruta (código muerto heredado): `SellerDashboard.tsx`, `SellerProducts.tsx`, `SellerReports.tsx`, `Index.tsx`, `AcceptedQuotes.tsx`.
+Las rutas anteriores (`…/quotes`, `…/quotes/:id`, `…/quotes/:id/aceptar`, `…/accepted-quotes`, `/admin/accepted-quotes/carga-directa`, `/admin/accepted-quotes/:id/editar`) redirigen a las nuevas desde `src/App.tsx`.
 
 ---
 
@@ -205,8 +204,12 @@ Detalle en `ai-pmp/cloudflare-rules.txt`. Antes se deployaba con Docker + nginx 
 * **Excepción a "public/ solo favicon y logo"**: `public/firmaARM.jpg` se queda porque jsPDF la carga por URL para firmar presupuestos, contratos y reportes.
 * **Logo de los emails hardcodeado** a `https://kristalina.nuvvora.com/kristalina-logo.png?v=2` (en `src/features/presupuestos/emailTemplate.ts`, `src/features/pagos/facturaEmail.ts` y `src/features/edificios/reportes/reporteEmail.ts`). Si cambia el dominio, cambiar las tres. Los emails enviados antes del 2026-11-18 apuntan a `kristalina.provves.com` y pierden el logo cuando se apague CapRover.
 * **Webhooks n8n** llamados desde el navegador con `mode: "no-cors"` (presupuestos, clientes y pagos): no dependen del dominio. La Edge Function `send-email` tiene CORS `*`: tampoco.
-* **Rediseño visual (desde 2026-11-28)**: estética de dashboard corporativo claro (fondo blanco, tarjetas blancas con borde suave, azul como único acento). Toda la paleta vive en las variables de `src/index.css` (`--primary` azul, `--success`, `--warning`, `--info`, `--destructive`, `--chart-1..5` escala de azules) y se usa por tokens (`bg-primary`, `text-muted-foreground`, `bg-success/10`…), nunca con hex ni con la paleta de Tailwind (`blue-600`, `slate-500`). Estados de pago: verde = pagado, rojo = vencido, celeste (`info`) = no en fecha, ámbar = factura no emitida, azul = factura emitida, gris = otros. Tipografía: Inter (cargada en `index.html`), títulos en tipo oración y `font-semibold`, etiquetas y encabezados de tabla en `text-xs/text-sm font-medium text-muted-foreground`: nada de etiquetas de 9–10px en mayúsculas con tracking, ni `font-bold`. Selector de tipo de edificio compartido por admin y vendedor: `src/features/prospectos/components/BuildingTypeSelector.tsx` (tarjetas azules, 3 arriba y 2 abajo). Piezas comunes en `src/components/layout/`: `PageShell` (barra superior + contenido; toda página interna la usa), `SidebarNav` (menú de admin y vendedor) y `StatGrid` (métricas). Aplicado a todas las páginas con ruta; el detalle fino por página queda pendiente.
-* **Sin popups (2026-11-29)**: el sistema no usa `Dialog`, `AlertDialog`, `Sheet` ni `window.confirm`. Toda acción que antes abría un popup es una página con ruta propia (ver tabla "Páginas y rutas"); las confirmaciones van como aviso en línea dentro de la página. La única excepción es el menú lateral en celular (`MobileDrawer`). Las páginas cargan su registro por id con React Query (funcionan al recargar) y siguen el patrón `PageShell` + `ActionBar` + `SectionCard`. La lógica de cada flujo vive en hooks de `src/features/<dominio>/` y se movió sin cambios desde los popups.
+* **Sistema visual (rediseño de Claude Design, 2026-11-30)**: reemplaza al rediseño del 2026-11-28. Lienzo gris frío, tarjetas blancas sin borde (sombra + anillo), tinta azul noche, tipografía Geist con títulos de 40px en peso 400 y cifras nunca en negrita (`kr-title`, `kr-figure`). Toda la paleta vive en las variables de `src/index.css` y se usa por tokens (`bg-primary`, `text-subtle`, `bg-success-soft`, `bg-state-paid`…), nunca con hex ni con la paleta de Tailwind. Estados de pago: verde = pagado, rojo = vencido, celeste (`info`) = no en fecha, ámbar (`warning`) = factura no emitida, índigo (`invoice`) = factura emitida. Piezas comunes en `src/components/layout/`: `PageShell` (título sobre el lienzo; `onBack` + `breadcrumb` + `status` en páginas internas; `fit` = una sola pantalla en escritorio), `AppSidebar`, `SectionCard`, `StatusPill`, `FilterPills`, `SearchField`, `FilterSelect`, `UnsavedBar`, `ExitDialog` + `useExitGuard`, `PreviewDialog`, `FinalActionCard`, `WizardCard`/`StepRail`, `StripedBar`, `PageState`. Los prototipos originales están en el zip "Kristalina Sistema rediseño" (no versionado).
+* **Tres servicios, un solo sistema**: Kristalina K-1, Kristalina Klean y Katharos (`src/features/servicios/`). El servicio activo sale de la ruta (`/admin/global` = panel global, `/admin/servicio/klean|katharos`, el resto = K-1) y se marca en `<html data-servicio>`, que cambia `--primary`, `--accent` y el degradado de marca. Hoy solo K-1 tiene datos y módulos: no existe columna `servicio` en la base, así que Klean y Katharos muestran su dashboard en cero ("Sin datos todavía") y el panel global suma solo K-1. Sumarles datos reales exige agregar esa columna a `gestion`, `pagos`, `prospectos` y `presupuestos`.
+* **Patrón de páginas internas**: sin botón Cancelar. Al editar aparece la barra flotante `UnsavedBar` ("Cambios sin guardar" / "Guardar cambios") y, si se sale con cambios, el popup `ExitDialog` (Guardar y salir / Descartar / Seguir editando). Los formularios terminan en una `FinalActionCard` con los checks de lo que falta y el botón grande. `useExitGuard` solo cubre el botón de volver y el cierre de pestaña: el menú lateral navega sin avisar (la app usa `BrowserRouter`, sin `useBlocker`).
+* **Popups permitidos (2026-11-30)**: el sistema sigue sin `Dialog`, `AlertDialog`, `Sheet` ni `window.confirm`; toda acción es una página con ruta propia. Excepciones: el aviso al salir con cambios (`ExitDialog`), las vistas previas de email (`PreviewDialog`, siempre con el HTML real que se envía) y el menú lateral en celular (`MobileDrawer`). Las tres pasan por `src/components/layout/Modal.tsx` o `ui/sheet`.
+* **Presupuestos y contratos unificados**: la lista une `presupuestos` y `contratos` por `prospecto_id` (`src/features/presupuestos/registro.ts`). Etapas: "Presupuesto enviado" (`estado = "Enviado"`, sin contrato), "Contrato por firmar" (aceptado, contrato sin firmar), "Instalación pendiente" (`estado_contrato = "Contrato firmado"`). Marcar "Instalación completada" no se guarda sola: se confirma en la página de configuración de pagos, que corre la misma migración a Gestión de siempre (`useModificarContrato`). El vendedor ve lista y detalle de sus registros y puede aceptar presupuestos; no edita contratos.
+* **Dashboards con datos reales**: los indicadores salen de `gestion` + `pagos` con la misma lógica de estados de `src/features/pagos/estado.ts`. Pesos y UF nunca se suman. "Edificios en gestión" cuenta filas de `gestion` (antes contaba contratos instalados, que se borran al migrar).
 * **Prospectos compartidos por admin y vendedor**: `Clientes.tsx`, `ProspectoDetalle.tsx` y `EnviarPresupuesto.tsx` sirven a los dos roles; `useProspectosScope` resuelve la base de rutas (`/admin/clientes` o `/seller/clientes`) y filtra por `vendedor_id` al vendedor. En el envío, el documento es "Hecho manualmente" por defecto y el botón de crear queda deshabilitado hasta subir el archivo; "Automático" usa la plantilla (`doc_presupuesto` queda vacío). Los montos se piden siempre porque alimentan el contrato y la gestión.
 * **Restos de Lovable**: `lovable-tagger` (solo en `npm run dev`) y el script `cdn.gpteng.co/gptengineer.js` en `index.html`. No afectan el deploy; se pueden quitar si ya no se usa Lovable.
 
@@ -214,14 +217,17 @@ Detalle en `ai-pmp/cloudflare-rules.txt`. Antes se deployaba con Docker + nginx 
 
 ## Estado actual del desarrollo
 
-**Última sesión**: 2026-11-29
-**Próximo paso**: cerrar las políticas RLS abiertas (ver deuda técnica); confirmar las URLs en Supabase y apagar CapRover.
+**Última sesión**: 2026-11-30
+**Próximo paso**: probar el rediseño contra la base real (ver pendientes) antes de subirlo a `main`; cerrar las políticas RLS abiertas (ver deuda técnica); confirmar las URLs en Supabase y apagar CapRover.
 
 **Lo que está funcionando**:
 * Todos los módulos de la tabla
 * Build con Node 22 + Vite 7 verificado; servido probado con `wrangler dev` (rutas SPA, `_headers`, `version.json`, logo y firma)
 
 **Lo que está pendiente**:
+* Rediseño del 2026-11-30 aplicado a todas las páginas pero **sin probar contra Supabase ni con sesión real**: solo se verificó con tipos, build y capturas con datos de ejemplo. Probar cada flujo de guardado (prospecto, presupuesto, aceptar, contrato y migración a Gestión, carga directa, confirmar pago, emitir factura, cargar factura, reporte) y la sesión de vendedor
+* Decidir si Klean y Katharos llevan datos propios (columna `servicio`)
+* Login: la secuencia "Bienvenida, [nombre]" del diseño no se hizo porque exige tocar `AuthContext`
 * Apagado de CapRover (después de validar producción)
 
 **Problemas conocidos o deuda técnica**:
@@ -229,12 +235,13 @@ Detalle en `ai-pmp/cloudflare-rules.txt`. Antes se deployaba con Docker + nginx 
 * **Supabase se pausa solo por inactividad** (se pausó del 2026-11-25 al 2026-11-27 tras 7 días sin uso). Pausado no anda el login ni corren los recordatorios de `pg_cron`. Se evita pasando el proyecto a un plan pago.
 * La Edge Function `recordatorio-facturas` tiene el logo hardcodeado a `kristalina.provves.com`: cambiarlo a `kristalina.nuvvora.com` antes de apagar CapRover. Además tiene `verify_jwt: false` (cualquiera puede dispararla).
 * Bucket `presupuestos-pdf` público con `getPublicUrl` (security-rules.txt §3). Pasarlo a privado rompe los links ya enviados por email: requiere plan aparte.
-* Archivos de más de 300 líneas: `EdificioDetail.tsx` (~1300), `GestionPagos.tsx` (~350), `ProspectForm.tsx` (~330), `contractPdfGenerator.ts`, `reportPdfGenerator.ts`, `pdfGenerator.ts`.
+* Archivos de más de 300 líneas: `contractPdfGenerator.ts`, `reportPdfGenerator.ts`, `pdfGenerator.ts` (las páginas ya están todas por debajo).
 * Bundle principal de ~1,8 MB sin code-splitting (`React.lazy` por página pendiente).
-* Los gráficos del dashboard admin (`AdminDashboardCharts.tsx`: rendimiento mensual y distribución por sector) muestran datos de ejemplo fijos en el código, no datos reales.
 * `src/features/presupuestos/hooks/useEnviarPresupuesto.ts` y `src/features/pagos/hooks/useConfirmarPago.ts` usan una URL `webhook-test` de n8n (solo responde con el workflow en modo test).
 * Colores hardcodeados y `console.error` sin `import.meta.env.DEV` en código heredado.
-* ~145 problemas de lint heredados.
+* ~52 problemas de lint heredados (casi todos en `src/components/ui/` y los generadores de PDF).
+* `src/features/edificios/components/PagoUi.ts` repite helpers de estado y fecha de `estadoActual.ts` y `formato.ts`: unificarlos.
+* Los montos de Gestión de pagos usan el separador de miles del navegador; dashboards y edificios fuerzan formato chileno.
 
 ---
 

@@ -151,7 +151,7 @@ export const AuthProvider: React.FC<{children: ReactNode}> = ({ children }) => {
 
       // Redirigir según el rol
       if (profile.role === 'administrador') {
-        navigate('/admin');
+        navigate('/admin/global');
       } else {
         navigate('/seller');
       }

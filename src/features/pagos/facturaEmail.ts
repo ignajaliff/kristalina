@@ -75,13 +75,14 @@ const buildFacturaEmailHtml = (edificio: string, saludo: string): string => `
 </body>
 </html>`.trim();
 
-// Envía el email de factura al cliente (cuenta administración). Destinatarios:
-// los Contactos Automatizaciones del edificio; si no hay, cae al adminemail.
-export const enviarFacturaEmail = async (
-  item: Pick<GestionItem, "id" | "communityname" | "adminname" | "adminemail" | "contacto_administracion">,
-  facturaUrl: string,
-  fileName: string,
-) => {
+type FacturaEmailItem = Pick<GestionItem, "id" | "communityname" | "adminname" | "adminemail" | "contacto_administracion">;
+
+/**
+ * Arma el email de factura (destinatarios, asunto y HTML). Destinatarios: los contactos de
+ * "Administración" del edificio; si no hay, cae al adminemail. Devuelve null si no hay a quién enviar.
+ * Lo usan el envío y la vista previa, así se ve exactamente lo que se manda.
+ */
+export const prepararFacturaEmail = (item: FacturaEmailItem) => {
   // Los emails de factura van a los contactos de "Administración".
   const contactos = parseContactos(item.contacto_administracion);
   let destinatarios = contactos.map((c) => c.email.trim());
@@ -89,9 +90,7 @@ export const enviarFacturaEmail = async (
 
   if (destinatarios.length === 0) {
     const fallback = (item.adminemail || "").trim();
-    if (!fallback) {
-      return { queued: false, sent: false, message: "No hay emails de contacto configurados para este edificio." };
-    }
+    if (!fallback) return null;
     destinatarios = [fallback];
     if (item.adminname) nombres = [item.adminname];
   }
@@ -101,12 +100,23 @@ export const enviarFacturaEmail = async (
   const saludo = saludoNombres ? `${prefijoSaludo} ${saludoNombres}` : prefijoSaludo;
   const edificio = item.communityname || "—";
 
+  return { destinatarios, nombres, subject: `Factura Mensual – ${edificio}`, bodyHtml: buildFacturaEmailHtml(edificio, saludo) };
+};
+
+// Envía el email de factura al cliente (cuenta administración).
+export const enviarFacturaEmail = async (item: FacturaEmailItem, facturaUrl: string, fileName: string) => {
+  const email = prepararFacturaEmail(item);
+  if (!email) {
+    return { queued: false, sent: false, message: "No hay emails de contacto configurados para este edificio." };
+  }
+  const { destinatarios, nombres, subject, bodyHtml } = email;
+
   return queueAndSendEmail({
     toEmail: destinatarios[0],
     toName: nombres[0] || item.adminname || undefined,
     cc: destinatarios.slice(1),
-    subject: `Factura Mensual – ${edificio}`,
-    bodyHtml: buildFacturaEmailHtml(edificio, saludo),
+    subject,
+    bodyHtml,
     attachmentUrl: facturaUrl,
     attachmentFilename: fileName,
     tipo: "aviso_pago",

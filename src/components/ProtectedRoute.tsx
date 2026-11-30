@@ -36,8 +36,8 @@ const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) => {
   // Mostrar loading mientras se verifica la autenticación
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      <div className="flex min-h-screen items-center justify-center bg-background" role="status" aria-label="Cargando">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-input border-t-foreground"></div>
       </div>
     );
   }

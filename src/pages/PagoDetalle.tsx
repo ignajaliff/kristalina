@@ -1,30 +1,25 @@
 import { useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { CircleDollarSign, FileText, Loader2, Receipt, Upload } from "lucide-react";
+import { CircleDollarSign, FileText, Receipt, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import ActionBar from "@/components/layout/ActionBar";
+import ExitDialog from "@/components/layout/ExitDialog";
+import { useExitGuard } from "@/components/layout/useExitGuard";
 import PageShell from "@/components/layout/PageShell";
+import PageState from "@/components/layout/PageState";
 import SectionCard from "@/components/layout/SectionCard";
-import { fieldLabelClass } from "@/components/layout/styles";
+import StatusPill from "@/components/layout/StatusPill";
+import UnsavedBar from "@/components/layout/UnsavedBar";
+import { PagoDatos, PagoInfoStrip, type PagoDato } from "@/features/edificios/components/PagoInfo";
+import Segmented from "@/features/edificios/components/PagoSegmented";
+import { estadoDePago, estadoPagoUi, fechaCorta, fechaHoraCorta, metodoCobroLabel } from "@/features/edificios/components/PagoUi";
 import { useEdificio } from "@/features/edificios/hooks/useEdificio";
-import { formatFechaLarga, formatMontoPago, guardarEstadoPago, pagosOrdenados } from "@/features/edificios/pagos";
-import { cn } from "@/lib/utils";
+import { formatMontoPago, guardarEstadoPago, pagosOrdenados } from "@/features/edificios/pagos";
 
-const fmtFecha = (v?: string | null) => (v ? formatFechaLarga(String(v).slice(0, 10)) : "—");
-const fmtFechaHora = (v?: string | null) => {
-  if (!v) return "—";
-  const d = new Date(v);
-  return isNaN(d.getTime())
-    ? String(v)
-    : d.toLocaleString("es-CL", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-};
+const SECCION = "Gestión de edificios";
 
-/** Detalle de un pago del edificio, con edición de su estado (reemplaza a los popups). */
+/** Pago de un mes del edificio: detalle, estado Pagado / No pagado y factura. */
 const PagoDetalle = () => {
   const { id, mes: mesParam } = useParams<{ id: string; mes: string }>();
   const mes = Number(mesParam);
@@ -34,157 +29,159 @@ const PagoDetalle = () => {
   const [editPagado, setEditPagado] = useState<boolean | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  const volverUrl = `/admin/edificios/${id}?tab=pagos`;
-  const shell = (children: ReactNode) => (
-    <PageShell title={item?.communityname || "Edificio"} description="Detalle del pago" className="space-y-4 md:p-6">
-      {children}
-    </PageShell>
-  );
-
-  if (isLoading) {
-    return shell(
-      <div className="flex items-center justify-center gap-2 py-20 text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> Cargando pago...
-      </div>
-    );
-  }
-
   const pago = item ? pagosOrdenados(item).find((p) => p.mes === mes) : undefined;
-  if (!item || !pago) {
-    return shell(
-      <div className="py-20 text-center">
-        <p className="text-sm text-muted-foreground">No se encontró el pago.</p>
-        <Button variant="outline" className="mt-4" onClick={() => navigate(item ? volverUrl : "/admin/edificios")}>Volver</Button>
-      </div>
+  const pagado = editPagado ?? pago?.pagado ?? false;
+  const dirty = !!pago && pagado !== pago.pagado;
+  const guard = useExitGuard(dirty);
+
+  const volverUrl = `/admin/edificios/${id}?tab=pagos`;
+
+  if (isLoading || !item || !pago) {
+    const estado: ReactNode = isLoading ? (
+      <PageState variant="loading" title="Cargando pago..." />
+    ) : (
+      <PageState
+        icon={Receipt}
+        title="No se encontró el pago"
+        description="Puede que el mes no exista en el calendario de pagos de este edificio."
+        action={<Button variant="outline" onClick={() => navigate(item ? volverUrl : "/admin/edificios")}>Volver</Button>}
+      />
+    );
+    return (
+      <PageShell title="Pago del mes" breadcrumb={[SECCION, "Pago del mes"]} onBack={() => navigate(item ? volverUrl : "/admin/edificios")}>
+        {estado}
+      </PageShell>
     );
   }
 
-  const pagado = editPagado ?? pago.pagado;
-  const facturaEmitida = !!pago.fecha_emision;
-  const rows: { label: string; value: string }[] = [
-    { label: "Estado", value: pago.pagado ? "Pagado" : "Pendiente" },
-    { label: "Factura", value: facturaEmitida ? `Emitida el ${fmtFecha(pago.fecha_emision)}` : "No emitida" },
-    { label: "Monto", value: formatMontoPago(item, pago.monto) },
-    { label: "Fecha de vencimiento", value: fmtFecha(pago.fecha_pago) },
-    { label: "Fecha de emisión de factura", value: fmtFecha(pago.fecha_emision) },
-    { label: "Fecha de pago (real)", value: fmtFecha(pago.fecha_pago_real) },
-    { label: "Fecha de confirmación", value: fmtFechaHora(pago.fecha_confirmacion) },
-    { label: "Registrado", value: fmtFechaHora(pago.created_at) },
-    { label: "Última modificación", value: fmtFechaHora(pago.updated_at) },
+  const estado = estadoPagoUi(estadoDePago(pago, item.metodo_cobro));
+  const monto = formatMontoPago(item, pago.monto);
+
+  const franja: PagoDato[] = [
+    { label: "Monto", value: monto },
+    { label: "Vence el", value: fechaCorta(pago.fecha_pago) },
+    { label: "Factura", value: pago.factura_url ? "Cargada" : "Sin factura" },
+    { label: "Método de cobro", value: metodoCobroLabel(item.metodo_cobro) },
   ];
 
-  const handleSaveEstado = async () => {
+  const detalle: PagoDato[] = [
+    { label: "Estado", value: pago.pagado ? "Pagado" : "Pendiente", valueClass: pago.pagado ? "text-success" : "text-warning" },
+    { label: "Factura", value: pago.fecha_emision ? `Emitida el ${fechaCorta(pago.fecha_emision)}` : "No emitida" },
+    { label: "Monto", value: monto },
+    { label: "Fecha de vencimiento", value: fechaCorta(pago.fecha_pago) },
+    { label: "Fecha de emisión de factura", value: fechaCorta(pago.fecha_emision) },
+    { label: "Fecha de pago (real)", value: fechaCorta(pago.fecha_pago_real) },
+    { label: "Fecha de confirmación", value: fechaHoraCorta(pago.fecha_confirmacion) },
+    { label: "Registrado", value: fechaHoraCorta(pago.created_at) },
+    { label: "Última modificación", value: fechaHoraCorta(pago.updated_at) },
+  ];
+
+  /** Guarda el estado elegido. Devuelve true si se guardó. */
+  const guardarEstado = async () => {
     setIsSaving(true);
     try {
       await guardarEstadoPago(item, mes, pagado);
       toast.success(`Estado del mes ${mes} actualizado`);
       queryClient.invalidateQueries({ queryKey: ['edificio', item.id] });
-      navigate(volverUrl);
+      return true;
     } catch (err) {
-      console.error(err);
+      if (import.meta.env.DEV) console.error(err);
       toast.error("Error al actualizar el estado");
+      return false;
     } finally {
       setIsSaving(false);
     }
   };
 
-  return shell(
-    <>
-      <ActionBar
-        onBack={() => navigate(volverUrl)}
-        title={`Pago del mes ${mes}`}
-        subtitle={
-          <span className="flex items-center gap-2">
-            <Badge
-              className={cn(
-                "font-medium",
-                pago.pagado
-                  ? "border-success/20 bg-success/10 text-success hover:bg-success/10"
-                  : "border-warning/30 bg-warning/10 text-warning hover:bg-warning/10"
-              )}
-            >
-              {pago.pagado ? "Pagado" : "Pendiente"}
-            </Badge>
-            <span className="text-xs">Vence el {fmtFecha(pago.fecha_pago)}</span>
-          </span>
-        }
-        actions={
-          <>
-            <Button type="button" variant="outline" onClick={() => navigate(volverUrl)} disabled={isSaving}>
-              Cancelar
-            </Button>
-            <Button type="button" onClick={handleSaveEstado} disabled={isSaving} className="gap-2">
-              {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
-              {isSaving ? "Guardando..." : "Guardar estado"}
-            </Button>
-          </>
-        }
-      />
+  const guardarYVolver = async () => {
+    if (await guardarEstado()) navigate(volverUrl);
+  };
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <SectionCard icon={Receipt} title="Detalle del pago" description="Información guardada de este mes" contentClassName="p-0">
-          <dl className="divide-y">
-            {rows.map((r) => (
-              <div key={r.label} className="flex items-start justify-between gap-4 px-5 py-2.5">
-                <dt className={cn(fieldLabelClass, "shrink-0 pt-0.5")}>{r.label}</dt>
-                <dd className="text-right text-sm font-medium text-foreground">{r.value}</dd>
-              </div>
-            ))}
-          </dl>
+  return (
+    <PageShell
+      fit
+      title={`Pago del mes ${mes}`}
+      breadcrumb={[SECCION, item.communityname || "Edificio", `Pago del mes ${mes}`]}
+      onBack={() => guard.salir(() => navigate(volverUrl))}
+      backLabel="Volver al historial de pagos"
+      status={<StatusPill tone={estado.tone} size="md" dot>{estado.label}</StatusPill>}
+      mobileTitle={`Pago del mes ${mes}`}
+    >
+      <PagoInfoStrip items={franja} />
+
+      <div className="grid grid-cols-1 gap-4 pb-16 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:pb-0">
+        <SectionCard icon={Receipt} title="Detalle del pago" description="Información guardada de este mes" scroll>
+          <PagoDatos items={detalle} />
         </SectionCard>
 
-        <div className="space-y-4">
-          <SectionCard icon={CircleDollarSign} title="Estado del pago" description="Marca el mes como pagado o pendiente">
-            <div className="space-y-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="estado-pago" className={fieldLabelClass}>Estado del pago</Label>
-                <Select value={pagado ? "pagado" : "no_pagado"} onValueChange={(v) => setEditPagado(v === "pagado")}>
-                  <SelectTrigger id="estado-pago" className="h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="pagado">Pagado</SelectItem>
-                    <SelectItem value="no_pagado">No pagado</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {pagado
-                  ? "Se marcará como pagado con la fecha de hoy."
-                  : "Se marcará como pendiente y se quitará la fecha de pago."}
+        <div className="flex min-h-0 min-w-0 flex-col gap-4">
+          <SectionCard icon={CircleDollarSign} title="Estado del pago" description="Marca el mes como pagado o pendiente" cardClassName="shrink-0">
+            <div className="flex flex-col gap-3">
+              <Segmented<boolean>
+                label="Estado del pago"
+                value={pagado}
+                onChange={setEditPagado}
+                options={[
+                  { value: true, label: "Pagado", activeClass: "text-success" },
+                  { value: false, label: "No pagado", activeClass: "text-destructive" },
+                ]}
+              />
+              <p className="text-pretty text-[13px] leading-[19px] text-muted-foreground">
+                {!dirty
+                  ? "Elige el nuevo estado; los cambios se guardan con la barra de abajo."
+                  : pagado
+                    ? "Al guardar, se marcará como pagado con la fecha de hoy."
+                    : "Al guardar, se marcará como pendiente y se quitará la fecha de pago."}
               </p>
             </div>
           </SectionCard>
 
-          <SectionCard icon={FileText} title="Factura" description="Documento cargado para este mes">
-            <div className="space-y-3">
-              {pago.factura_url ? (
-                <a
-                  href={pago.factura_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-                >
-                  <FileText className="h-4 w-4" /> Ver factura cargada
-                </a>
-              ) : (
-                <p className="text-sm text-muted-foreground">Sin factura cargada</p>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="w-full gap-2"
-                onClick={() => navigate(`/admin/edificios/${id}/pagos/factura?mes=${mes}`)}
+          <SectionCard
+            icon={FileText}
+            title="Factura"
+            description={pago.factura_url ? "Documento cargado para este mes" : "Sin factura cargada"}
+            cardClassName="lg:flex-1"
+            contentClassName="flex flex-col gap-3"
+          >
+            {pago.factura_url ? (
+              <a
+                href={pago.factura_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 self-start text-[13.5px] font-medium text-primary underline-offset-4 hover:underline"
               >
-                <Upload className="h-4 w-4" />
-                {pago.factura_url ? "Reemplazar factura" : "Cargar factura"}
-              </Button>
-            </div>
+                <FileText className="h-4 w-4" strokeWidth={1.75} /> Ver factura cargada
+              </a>
+            ) : (
+              <p className="text-[13px] leading-[19px] text-muted-foreground">Todavía no hay una factura para este mes.</p>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={() => guard.salir(() => navigate(`/admin/edificios/${id}/pagos/factura?mes=${mes}`))}
+            >
+              <Upload strokeWidth={1.75} />
+              {pago.factura_url ? "Reemplazar factura" : "Cargar factura"}
+            </Button>
           </SectionCard>
         </div>
       </div>
-    </>
+
+      <UnsavedBar show={dirty} onSave={guardarYVolver} saving={isSaving} />
+      <ExitDialog
+        open={guard.abierto}
+        onClose={guard.cancelar}
+        title={`¿Guardar el estado del mes ${mes}?`}
+        description="Cambiaste el estado de este pago y todavía no se guardó."
+        onSave={async () => {
+          if (await guardarEstado()) guard.continuar();
+          else guard.cancelar();
+        }}
+        saving={isSaving}
+        onDiscard={guard.continuar}
+      />
+    </PageShell>
   );
 };
 

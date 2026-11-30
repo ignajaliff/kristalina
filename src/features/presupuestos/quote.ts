@@ -2,7 +2,7 @@ import type { Quote } from "@/utils/quoteStorage";
 import { generatePresupuestoPDF } from "@/utils/pdfGenerator";
 
 /** Base de rutas según el rol de la URL actual (`/seller/...` o `/admin/...`). */
-export const basePresupuestos = (pathname: string) => (pathname.startsWith("/seller") ? "/seller/quotes" : "/admin/quotes");
+export const basePresupuestos = (pathname: string) => (pathname.startsWith("/seller") ? "/seller/presupuestos" : "/admin/presupuestos");
 
 /** Fila de `presupuestos` con su prospecto → `Quote` (misma forma que usan las listas). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -44,12 +44,6 @@ export const presupuestoAQuote = (item: any): Quote => {
     status: item.estado as "Enviado" | "Aceptado",
   };
 };
-
-/** Colores del badge de estado del presupuesto (tokens del sistema). */
-export const estadoPresupuestoClass = (estado: string) =>
-  estado === "Aceptado"
-    ? "border-success/20 bg-success/10 text-success hover:bg-success/10"
-    : "border-primary/20 bg-accent text-primary hover:bg-accent";
 
 export const tieneDocumento = (quote: Quote) => !!quote.doc_presupuesto || !!quote.datos_presupuesto;
 

@@ -28,22 +28,22 @@ const UpdateAvailableNotice = () => {
       aria-live="polite"
       className="fixed z-[100] bottom-4 left-4 right-4 sm:right-auto sm:bottom-6 sm:left-6 sm:w-[360px] animate-in fade-in slide-in-from-bottom-4 duration-300"
     >
-      <div className="relative rounded-xl border border-border bg-card shadow-lg p-4">
+      <div className="relative rounded-card bg-card p-4 shadow-toast">
         <button
           type="button"
           onClick={() => setDismissed(true)}
           aria-label="Cerrar aviso"
-          className="absolute top-2.5 right-2.5 h-6 w-6 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
         >
           <X className="h-3.5 w-3.5" />
         </button>
 
         <div className="flex items-start gap-3 pr-6">
-          <div className="p-2 rounded-lg bg-accent shrink-0">
+          <div className="shrink-0 rounded-xl bg-accent p-2">
             <RefreshCw className="h-4 w-4 text-primary" strokeWidth={1.75} />
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-foreground leading-tight">
+            <p className="text-sm font-medium leading-tight text-foreground">
               Hay una versión nueva
             </p>
             <p className="text-xs text-muted-foreground mt-1 leading-snug">
@@ -57,7 +57,7 @@ const UpdateAvailableNotice = () => {
             size="sm"
             onClick={handleUpdate}
             disabled={updating}
-            className="h-8 px-4 bg-primary hover:bg-primary/90 text-white text-xs font-semibold rounded-lg gap-1.5"
+            className="h-8 gap-1.5 px-4 text-xs"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${updating ? "animate-spin" : ""}`} />
             {updating ? "Actualizando..." : "Actualizar"}
@@ -66,7 +66,7 @@ const UpdateAvailableNotice = () => {
             type="button"
             onClick={() => setDismissed(true)}
             disabled={updating}
-            className="h-8 px-3 text-xs font-semibold text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition-colors disabled:opacity-50"
+            className="h-8 rounded-field px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-50"
           >
             Después
           </button>

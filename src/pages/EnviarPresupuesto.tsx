@@ -1,21 +1,26 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { AlertCircle, Calculator, FileText, Loader2, Mail } from "lucide-react";
+import { AlertCircle, Calculator, FileText, Mail, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import ActionBar from "@/components/layout/ActionBar";
+import ExitDialog from "@/components/layout/ExitDialog";
+import { useExitGuard } from "@/components/layout/useExitGuard";
+import FinalActionCard, { type FinalCheck } from "@/components/layout/FinalActionCard";
 import PageShell from "@/components/layout/PageShell";
+import PageState from "@/components/layout/PageState";
 import SectionCard from "@/components/layout/SectionCard";
 import DatosPresupuestoFields from "@/features/presupuestos/components/DatosPresupuestoFields";
 import DocumentoPresupuestoSection, { type ModoDocumento } from "@/features/presupuestos/components/DocumentoPresupuestoSection";
 import EnvioEmailSection from "@/features/presupuestos/components/EnvioEmailSection";
 import { useEnviarPresupuesto } from "@/features/presupuestos/hooks/useEnviarPresupuesto";
-import { DATOS_PRESUPUESTO_INICIALES, type DatosPresupuesto } from "@/features/presupuestos/types";
+import { DATOS_PRESUPUESTO_INICIALES, camposPresupuestoFaltantes, type DatosPresupuesto } from "@/features/presupuestos/types";
+import ProspectoResumenStrip from "@/features/prospectos/components/ProspectoResumenStrip";
 import { useProspecto } from "@/features/prospectos/hooks/useProspectos";
 import { useProspectosScope } from "@/features/prospectos/hooks/useProspectosScope";
-import { ESTADOS_PROSPECTO, camposProspectoFaltantes, tipoEdificioLabel } from "@/features/prospectos/types";
+import { ESTADOS_PROSPECTO, camposProspectoFaltantes } from "@/features/prospectos/types";
 
-/** Creación y envío del presupuesto de un prospecto (reemplaza al popup). */
+const alertaClass = "flex shrink-0 items-start gap-2.5 rounded-2xl bg-destructive-soft px-4 py-3 text-sm text-foreground shadow-[inset_0_0_0_1px_hsl(var(--destructive-border))]";
+
+/** Creación y envío del presupuesto de un prospecto, en una sola pantalla. */
 const EnviarPresupuesto = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -30,35 +35,50 @@ const EnviarPresupuesto = () => {
   const [modo, setModo] = useState<ModoDocumento>("manual");
   const [archivo, setArchivo] = useState<File | null>(null);
   const [enviarEmail, setEnviarEmail] = useState(false);
+  /** Ya intentó crear: desde ahí se marcan en rojo los datos del presupuesto que faltan. */
+  const [intento, setIntento] = useState(false);
 
-  const shell = (children: ReactNode) => (
-    <PageShell title={isSeller ? "Mis prospectos" : "Prospectos"} description="Enviar presupuesto" className="space-y-4 md:p-6">{children}</PageShell>
-  );
+  const hayDatosCargados =
+    (Object.keys(DATOS_PRESUPUESTO_INICIALES) as (keyof DatosPresupuesto)[]).some((k) => datos[k] !== DATOS_PRESUPUESTO_INICIALES[k]) ||
+    modo !== "manual" ||
+    !!archivo ||
+    enviarEmail;
+  const guard = useExitGuard(hayDatosCargados && !isSubmitting);
 
-  if (isLoading) {
-    return shell(
-      <div className="flex items-center justify-center gap-2 py-20 text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> Cargando prospecto...
-      </div>
-    );
-  }
+  const seccion = isSeller ? "Mis prospectos" : "Prospectos";
+  const disponible = !!prospecto && (ESTADOS_PROSPECTO as readonly string[]).includes(prospecto.estado_contacto ?? "");
 
-  if (!prospecto || !(ESTADOS_PROSPECTO as readonly string[]).includes(prospecto.estado_contacto ?? "")) {
-    return shell(
-      <div className="py-20 text-center">
-        <p className="text-sm text-muted-foreground">
-          {prospecto ? "Este prospecto ya tiene un presupuesto enviado." : "No se encontró el prospecto."}
-        </p>
-        <Button variant="outline" className="mt-4" onClick={() => navigate(base)}>Volver a prospectos</Button>
-      </div>
+  if (isLoading || !prospecto || !disponible) {
+    return (
+      <PageShell title="Enviar presupuesto" onBack={() => navigate(base)} backLabel="Volver a prospectos" breadcrumb={[seccion, "Presupuesto"]}>
+        {isLoading ? (
+          <PageState variant="loading" title="Cargando prospecto..." />
+        ) : (
+          <PageState
+            icon={prospecto ? FileText : SearchX}
+            title={prospecto ? "Este prospecto ya tiene un presupuesto enviado" : "No se encontró el prospecto"}
+            action={
+              <Button variant="outline" onClick={() => navigate(base)}>
+                Volver a prospectos
+              </Button>
+            }
+          />
+        )}
+      </PageShell>
     );
   }
 
   const faltantes = camposProspectoFaltantes(prospecto);
+  const faltantesDatos = camposPresupuestoFaltantes(datos);
   const sinDocumento = modo === "manual" && !archivo;
   const puedeCrear = !isSubmitting && !sinDocumento && faltantes.length === 0;
 
   const crear = async () => {
+    // Misma validación que hace `enviar`; acá además se marcan los campos en la página.
+    if (faltantesDatos.length > 0) {
+      setIntento(true);
+      return;
+    }
     const ok = await enviar({
       cliente: prospecto,
       datos,
@@ -68,72 +88,58 @@ const EnviarPresupuesto = () => {
     if (ok) navigate(base);
   };
 
-  const info = [
-    {
-      label: "Comunidad",
-      value: prospecto.communityname,
-      hint: `${tipoEdificioLabel(prospecto.buildingtype)}${prospecto.units ? ` · ${prospecto.units} unidades` : ""}`,
-    },
-    {
-      label: "Ubicación",
-      value: prospecto.buildingaddress || "Sin dirección",
-      hint: [prospecto.comuna, prospecto.region].filter(Boolean).join(", ") || "—",
-    },
-    { label: "Administrador", value: prospecto.adminname, hint: prospecto.adminemail },
+  const checks: FinalCheck[] = [
+    { label: "Datos del prospecto", ok: faltantes.length === 0 },
+    { label: "Datos del presupuesto", ok: faltantesDatos.length === 0 },
+    { label: modo === "manual" ? "Documento" : "Documento automático", ok: !sinDocumento },
+    ...(enviarEmail ? [{ label: "Se enviará por email", ok: true }] : []),
   ];
 
-  return shell(
-    <>
-      <ActionBar
-        onBack={() => navigate(detalle)}
-        title="Enviar presupuesto"
-        subtitle={prospecto.communityname}
-        actions={
-          <>
-            <Button type="button" variant="outline" onClick={() => navigate(detalle)} disabled={isSubmitting}>
-              Cancelar
-            </Button>
-            <Button type="button" onClick={crear} disabled={!puedeCrear} className="gap-2">
-              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {enviarEmail ? "Crear y enviar presupuesto" : "Crear presupuesto"}
-            </Button>
-          </>
-        }
-      />
-
+  return (
+    <PageShell
+      fit
+      title="Enviar presupuesto"
+      onBack={() => guard.salir(() => navigate(detalle))}
+      backLabel="Volver al prospecto"
+      breadcrumb={[seccion, prospecto.communityname, "Presupuesto"]}
+    >
       {faltantes.length > 0 && (
-        <div className="flex items-start gap-3 rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-          <p className="text-foreground">
+        <div role="alert" className={alertaClass}>
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" strokeWidth={2} />
+          <p>
             Faltan datos del prospecto: {faltantes.join(", ")}.{" "}
-            <Link to={detalle} className="font-medium text-primary underline-offset-4 hover:underline">Completarlos</Link>
+            <Link to={detalle} className="font-medium text-primary underline-offset-4 hover:underline">
+              Completarlos
+            </Link>
           </p>
         </div>
       )}
+      {intento && faltantesDatos.length > 0 && (
+        <div role="alert" className={alertaClass}>
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" strokeWidth={2} />
+          <p>Completa los datos del presupuesto: {faltantesDatos.join(", ")}.</p>
+        </div>
+      )}
 
-      <Card className="overflow-hidden rounded-xl border-primary bg-primary text-primary-foreground">
-        <dl className="grid grid-cols-1 gap-px bg-primary-foreground/15 sm:grid-cols-3">
-          {info.map((item) => (
-            <div key={item.label} className="min-w-0 bg-primary px-5 py-2.5">
-              <dt className="text-xs text-primary-foreground/70">{item.label}</dt>
-              <dd className="mt-0.5 truncate text-sm font-semibold" title={item.value}>{item.value}</dd>
-              <dd className="truncate text-xs text-primary-foreground/80" title={item.hint}>{item.hint}</dd>
-            </div>
-          ))}
-        </dl>
-      </Card>
+      <ProspectoResumenStrip prospecto={prospecto} />
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <SectionCard icon={Calculator} title="Datos del presupuesto" description="Se usan en el contrato y en la gestión del edificio">
-          <DatosPresupuestoFields datos={datos} onChange={(field, value) => setDatos((prev) => ({ ...prev, [field]: value }))} columns={3} />
+      {/* Entre lg y xl todo va en una columna y esta zona hace scroll; desde xl son dos columnas con scroll propio. */}
+      <div className="grid content-start gap-4 lg:-m-px lg:min-h-0 lg:flex-1 lg:auto-rows-max lg:overflow-y-auto lg:p-px xl:auto-rows-auto xl:grid-cols-[minmax(0,1fr)_380px] xl:grid-rows-[minmax(0,1fr)] xl:content-stretch xl:overflow-visible">
+        <SectionCard icon={Calculator} title="Datos del presupuesto" description="Se usan en el contrato y en la gestión del edificio" scroll contentClassName="pb-1">
+          <DatosPresupuestoFields
+            datos={datos}
+            onChange={(field, value) => setDatos((prev) => ({ ...prev, [field]: value }))}
+            columns={3}
+            mostrarFaltantes={intento}
+          />
         </SectionCard>
 
-        <div className="space-y-4">
-          <SectionCard icon={FileText} title="Documento" description="Cómo se arma el presupuesto" contentClassName="p-4">
+        <div className="flex flex-col gap-4 xl:-m-px xl:min-h-0 xl:overflow-y-auto xl:p-px">
+          <SectionCard icon={FileText} title="Documento" description="Cómo se arma el presupuesto" cardClassName="shrink-0">
             <DocumentoPresupuestoSection modo={modo} onModoChange={setModo} archivo={archivo} onArchivoChange={setArchivo} />
           </SectionCard>
 
-          <SectionCard icon={Mail} title="Envío al cliente" description="Confirma si se envía ahora" contentClassName="p-4">
+          <SectionCard icon={Mail} title="Envío al cliente" description="Confirma si se envía ahora" cardClassName="flex-1">
             <EnvioEmailSection
               enviarEmail={enviarEmail}
               onEnviarEmailChange={setEnviarEmail}
@@ -144,7 +150,26 @@ const EnviarPresupuesto = () => {
           </SectionCard>
         </div>
       </div>
-    </>
+
+      <FinalActionCard
+        title={`Listo para crear el presupuesto de ${prospecto.communityname}`}
+        checks={checks}
+        buttonLabel={enviarEmail ? "Crear y enviar presupuesto" : "Crear presupuesto"}
+        loadingLabel="Creando…"
+        loading={isSubmitting}
+        disabled={!puedeCrear}
+        onClick={crear}
+      />
+
+      <ExitDialog
+        open={guard.abierto}
+        onClose={guard.cancelar}
+        title="¿Salir sin crear el presupuesto?"
+        description={`Los datos que ingresaste para ${prospecto.communityname} se van a perder.`}
+        onDiscard={guard.continuar}
+        discardLabel="Descartar y salir"
+      />
+    </PageShell>
   );
 };
 

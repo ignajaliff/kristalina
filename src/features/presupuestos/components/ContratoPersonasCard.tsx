@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import SectionCard from "@/components/layout/SectionCard";
-import { fieldLabelClass } from "@/components/layout/styles";
+import { campoClass, etiquetaClass } from "./formStyles";
 import type { PersonaAdicional } from "@/utils/contractPdfGenerator";
 
 interface ContratoPersonasCardProps {
@@ -27,12 +27,7 @@ const ContratoPersonasCard = ({ personas, onChange, onAdd, onRemove }: ContratoP
     title="Personas adicionales"
     description="Otras personas que firman el contrato"
     actions={
-      <Button
-        type="button"
-        size="sm"
-        onClick={onAdd}
-        className="h-8 shrink-0 gap-1.5 bg-primary-foreground text-primary hover:bg-primary-foreground/90"
-      >
+      <Button type="button" variant="outline" size="sm" onClick={onAdd} className="shrink-0 gap-1.5">
         <Plus className="h-4 w-4" />
         Agregar persona
       </Button>
@@ -41,11 +36,11 @@ const ContratoPersonasCard = ({ personas, onChange, onAdd, onRemove }: ContratoP
     {personas.length === 0 ? (
       <p className="text-sm text-muted-foreground">Sin personas adicionales. El contrato lo firma solo el representante legal.</p>
     ) : (
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         {personas.map((persona, index) => (
-          <div key={index} className="space-y-3 rounded-lg bg-muted/50 p-4">
+          <div key={index} className="space-y-3 rounded-2xl bg-muted p-4">
             <div className="flex items-center justify-between">
-              <p className="text-sm font-semibold text-foreground">Persona {index + 2}</p>
+              <p className="text-sm font-medium text-foreground">Persona {index + 2}</p>
               <Button
                 type="button"
                 variant="ghost"
@@ -59,11 +54,11 @@ const ContratoPersonasCard = ({ personas, onChange, onAdd, onRemove }: ContratoP
             </div>
             <div className="grid grid-cols-2 gap-3">
               {CAMPOS.map(({ field, label, placeholder, type }) => (
-                <div key={field} className="space-y-1.5">
-                  <Label htmlFor={`persona-${index}-${field}`} className={fieldLabelClass}>{label}</Label>
+                <div key={field} className="flex min-w-0 flex-col gap-[5px]">
+                  <Label htmlFor={`persona-${index}-${field}`} className={etiquetaClass}>{label}</Label>
                   <Input
                     id={`persona-${index}-${field}`}
-                    className="h-9 bg-card"
+                    className={`${campoClass} bg-card`}
                     type={type ?? "text"}
                     placeholder={placeholder}
                     value={persona[field]}

@@ -1,14 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { SearchX } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
-import ActionBar from "@/components/layout/ActionBar";
+import ExitDialog from "@/components/layout/ExitDialog";
+import { useExitGuard } from "@/components/layout/useExitGuard";
 import PageShell from "@/components/layout/PageShell";
+import PageState from "@/components/layout/PageState";
+import StatusPill from "@/components/layout/StatusPill";
+import UnsavedBar from "@/components/layout/UnsavedBar";
 import ProspectoEstadoCard from "@/features/prospectos/components/ProspectoEstadoCard";
 import ProspectoInfoCard from "@/features/prospectos/components/ProspectoInfoCard";
 import ProspectoRegistroCard from "@/features/prospectos/components/ProspectoRegistroCard";
@@ -19,11 +22,10 @@ import {
   ESTADO_LABEL,
   camposProspectoFaltantes,
   contactosAdicionales,
-  estadoBadgeClass,
+  estadoTone,
   siguientePaso,
   type Prospecto,
 } from "@/features/prospectos/types";
-import { cn } from "@/lib/utils";
 
 const aFormulario = (p: Prospecto): ProspectoFormValues => ({
   communityname: p.communityname ?? "",
@@ -59,7 +61,7 @@ const aCambios = (v: ProspectoFormValues) => ({
   estado_contacto: v.estado_contacto,
 });
 
-/** Detalle y edición de un prospecto (reemplaza al popup de edición). */
+/** Detalle y edición de un prospecto, en una sola pantalla. */
 const ProspectoDetalle = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -69,20 +71,18 @@ const ProspectoDetalle = () => {
   // El vendedor solo puede abrir sus propios prospectos.
   const prospecto = data && isSeller && data.vendedor_id !== vendedorId ? null : data;
   const actualizar = useActualizarProspecto();
-  const [confirmarSalida, setConfirmarSalida] = useState(false);
 
   const form = useForm<ProspectoFormValues>({ resolver: zodResolver(prospectoSchema) });
   const estadoFormulario = useWatch({ control: form.control, name: "estado_contacto" }) ?? "";
   const { isDirty } = form.formState;
+  const guard = useExitGuard(isDirty);
 
   useEffect(() => {
     if (prospecto) form.reset(aFormulario(prospecto));
   }, [prospecto, form]);
 
-  const volver = () => {
-    if (isDirty) setConfirmarSalida(true);
-    else navigate(LISTA);
-  };
+  const seccion = isSeller ? "Mis prospectos" : "Prospectos";
+  const volver = () => guard.salir(() => navigate(LISTA));
 
   const guardar = (values: ProspectoFormValues, extra?: { estado_contacto?: string }) =>
     actualizar.mutateAsync({ id: id!, cambios: { ...aCambios(values), ...extra } }).then(() => {
@@ -97,6 +97,24 @@ const ProspectoDetalle = () => {
       toast({ title: "Error", description: "No se pudieron guardar los cambios.", variant: "destructive" });
     }
   });
+
+  // "Guardar y salir" del aviso: si el formulario no valida, se queda en la página mostrando los errores.
+  const onGuardarYSalir = form.handleSubmit(
+    async (values) => {
+      try {
+        await guardar(values);
+        toast({ title: "Cambios guardados", description: "El prospecto se actualizó correctamente." });
+        navigate(LISTA);
+      } catch {
+        guard.cancelar();
+        toast({ title: "Error", description: "No se pudieron guardar los cambios.", variant: "destructive" });
+      }
+    },
+    () => {
+      guard.cancelar();
+      toast({ title: "Revisa los datos", description: "Hay campos con errores; corrígelos para poder guardar.", variant: "destructive" });
+    }
+  );
 
   const onSiguientePaso = form.handleSubmit(async (values) => {
     const faltantes = camposProspectoFaltantes(values);
@@ -119,84 +137,76 @@ const ProspectoDetalle = () => {
     }
   });
 
-  const shell = (children: React.ReactNode) => (
-    <PageShell title={isSeller ? "Mis prospectos" : "Prospectos"} description="Detalle del prospecto" className="space-y-4 md:p-6">{children}</PageShell>
-  );
-
-  if (isLoading) {
-    return shell(
-      <div className="flex items-center justify-center gap-2 py-20 text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> Cargando prospecto...
-      </div>
-    );
-  }
-
-  if (!prospecto) {
-    return shell(
-      <div className="py-20 text-center">
-        <p className="text-sm text-muted-foreground">No se encontró el prospecto.</p>
-        <Button variant="outline" className="mt-4" onClick={() => navigate(LISTA)}>Volver a prospectos</Button>
-      </div>
+  if (isLoading || !prospecto) {
+    return (
+      <PageShell title="Detalle del prospecto" onBack={() => navigate(LISTA)} backLabel="Volver a prospectos" breadcrumb={[seccion, "Detalle del prospecto"]}>
+        {isLoading ? (
+          <PageState variant="loading" title="Cargando prospecto..." />
+        ) : (
+          <PageState
+            icon={SearchX}
+            title="No se encontró el prospecto"
+            description="Puede que se haya eliminado o que no tengas acceso a este registro."
+            action={
+              <Button variant="outline" onClick={() => navigate(LISTA)}>
+                Volver a prospectos
+              </Button>
+            }
+          />
+        )}
+      </PageShell>
     );
   }
 
   const estadoGuardado = prospecto.estado_contacto ?? "";
 
-  return shell(
-    <Form {...form}>
-      <form onSubmit={onGuardar} className="space-y-4">
-        <ActionBar
-          onBack={volver}
-          title={prospecto.communityname}
-          subtitle={
-            <span className="flex items-center gap-2">
-              <Badge className={cn("font-medium", estadoBadgeClass(estadoGuardado))}>{ESTADO_LABEL[estadoGuardado] ?? estadoGuardado}</Badge>
-              {isDirty && <span className="text-xs">Cambios sin guardar</span>}
-            </span>
-          }
-          actions={
-            <>
-              <Button type="button" variant="outline" disabled={!isDirty || actualizar.isPending} onClick={() => form.reset(aFormulario(prospecto))}>
-                Cancelar
-              </Button>
-              <Button type="submit" disabled={!isDirty || actualizar.isPending} className="gap-2">
-                {actualizar.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                Guardar cambios
-              </Button>
-            </>
-          }
-        />
-
-        {confirmarSalida && isDirty && (
-          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3">
-            <p className="flex items-center gap-2 text-sm text-foreground">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
-              Tienes cambios sin guardar. ¿Salir sin guardarlos?
-            </p>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => setConfirmarSalida(false)}>Seguir editando</Button>
-              <Button type="button" variant="destructive" size="sm" onClick={() => navigate(LISTA)}>Salir sin guardar</Button>
-            </div>
+  return (
+    <PageShell
+      fit
+      title={prospecto.communityname}
+      onBack={volver}
+      backLabel="Volver a prospectos"
+      breadcrumb={[seccion, "Detalle del prospecto"]}
+      status={
+        <StatusPill tone={estadoTone(estadoGuardado)} size="md">
+          {ESTADO_LABEL[estadoGuardado] ?? estadoGuardado}
+        </StatusPill>
+      }
+    >
+      <Form {...form}>
+        <form
+          onSubmit={onGuardar}
+          className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_300px] lg:grid-rows-[minmax(0,1fr)]"
+        >
+          {/* Entre lg y xl las dos tarjetas van apiladas y esta columna hace scroll; desde xl van lado a lado y el scroll es de cada tarjeta. */}
+          <div className="grid content-start gap-4 lg:-m-px lg:min-h-0 lg:auto-rows-max lg:overflow-y-auto lg:p-px xl:auto-rows-auto xl:grid-cols-2 xl:grid-rows-[minmax(0,1fr)] xl:content-stretch xl:overflow-visible">
+            <ProspectoInfoCard control={form.control} />
           </div>
-        )}
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_320px]">
-          <ProspectoInfoCard control={form.control} />
-          <div className="flex flex-col gap-4 md:col-span-2 xl:col-span-1">
+          <div className="flex flex-col gap-4 lg:-m-px lg:min-h-0 lg:overflow-y-auto lg:p-px">
             <ProspectoRegistroCard prospecto={prospecto} />
-            <div className="flex-1">
-              <ProspectoEstadoCard
-                control={form.control}
-                estadoGuardado={estadoGuardado}
-                estadoFormulario={estadoFormulario}
-                onSiguientePaso={onSiguientePaso}
-                pending={actualizar.isPending}
-              />
-            </div>
+            <ProspectoEstadoCard
+              control={form.control}
+              estadoGuardado={estadoGuardado}
+              estadoFormulario={estadoFormulario}
+              onSiguientePaso={onSiguientePaso}
+              pending={actualizar.isPending}
+            />
           </div>
-        </div>
-      </form>
-    </Form>
+        </form>
+      </Form>
+
+      {/* En un portal: el contenedor animado de PageShell atrapa a los elementos `fixed` y la barra quedaría al final de la página. */}
+      <UnsavedBar show={isDirty} onSave={onGuardar} saving={actualizar.isPending} />
+
+      <ExitDialog
+        open={guard.abierto}
+        onClose={guard.cancelar}
+        description={`Hiciste cambios en ${prospecto.communityname} que todavía no se guardaron.`}
+        onSave={onGuardarYSalir}
+        saving={actualizar.isPending}
+        onDiscard={guard.continuar}
+      />
+    </PageShell>
   );
 };
 

@@ -1,5 +1,6 @@
-import { Loader2 } from "lucide-react";
+import { Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import PageState from "@/components/layout/PageState";
 
 interface GestionPageStateProps {
   loading: boolean;
@@ -11,16 +12,17 @@ interface GestionPageStateProps {
 /** Estados de carga / no encontrado de las páginas de Gestión de pagos. */
 const GestionPageState = ({ loading, message = "No se encontró el edificio.", onBack }: GestionPageStateProps) =>
   loading ? (
-    <div className="flex items-center justify-center gap-2 py-20 text-sm text-muted-foreground">
-      <Loader2 className="h-4 w-4 animate-spin" /> Cargando...
-    </div>
+    <PageState variant="loading" />
   ) : (
-    <div className="py-20 text-center">
-      <p className="text-sm text-muted-foreground">{message}</p>
-      <Button variant="outline" className="mt-4" onClick={onBack}>
-        Volver a gestión de pagos
-      </Button>
-    </div>
+    <PageState
+      icon={Building2}
+      title={message}
+      action={
+        <Button variant="outline" onClick={onBack}>
+          Volver a gestión de pagos
+        </Button>
+      }
+    />
   );
 
 export default GestionPageState;

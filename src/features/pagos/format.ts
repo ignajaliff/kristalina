@@ -10,6 +10,15 @@ export const formatPaymentDate = (dateString: string) => {
   }
 };
 
+/** Fecha corta para tablas e historial: "5 nov 2026" (o "5 nov" sin año). */
+export const formatFechaCorta = (dateString: string, conAnio = true) => {
+  try {
+    return format(parseISO(dateString + "T00:00:00"), conAnio ? "d MMM yyyy" : "d MMM", { locale: es });
+  } catch {
+    return dateString;
+  }
+};
+
 /** Monto en la moneda del presupuesto del edificio (UF o pesos). */
 export const formatMonto = (item: Pick<GestionItem, "data_presupuesto">, monto: number | null | undefined) => {
   if (!monto) return "N/A";

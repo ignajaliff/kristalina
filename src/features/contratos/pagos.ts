@@ -88,3 +88,18 @@ export const generatePagosJson = (
   }
   return pagos;
 };
+
+/**
+ * Monto mensual del renting y cantidad de pagos que salen del presupuesto aceptado.
+ * Es la misma fórmula que usa la migración a Gestión (`migrateToGestion`), para que
+ * la vista previa del calendario muestre exactamente lo que se va a generar.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- JSON heredado sin tipo
+export const resumenRenting = (datosPresupuesto: any) => {
+  const datos = datosPresupuesto || {};
+  const totalDeptos = datos.presupuesto_total_deptos || 0;
+  const descuentoPct = datos.descuento_porcentaje || 0;
+  const montoRenting = totalDeptos - (totalDeptos * descuentoPct) / 100;
+  const duracionMeses = datos.anos_contrato ? parseInt(datos.anos_contrato) * 12 : 60;
+  return { montoRenting, duracionMeses };
+};

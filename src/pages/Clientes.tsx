@@ -1,28 +1,15 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Info, Loader2, Users } from "lucide-react";
+import { AlertCircle, Info, Search } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import PageShell from "@/components/layout/PageShell";
-import SearchAndFilter from "@/components/SearchAndFilter";
+import PageState from "@/components/layout/PageState";
+import ProspectosFilters from "@/features/prospectos/components/ProspectosFilters";
 import ProspectosTable from "@/features/prospectos/components/ProspectosTable";
 import { useActualizarProspecto, useProspectosPendientes } from "@/features/prospectos/hooks/useProspectos";
+import { FILTROS_VACIOS, type FiltrosProspectos } from "@/features/prospectos/filtros";
 import { useProspectosScope } from "@/features/prospectos/hooks/useProspectosScope";
-import {
-  ESTADO_LABEL,
-  ESTADOS_PROSPECTO,
-  PERIODOS,
-  TIPOS_EDIFICIO,
-  camposProspectoFaltantes,
-  enPeriodo,
-  siguientePaso,
-  type Prospecto,
-} from "@/features/prospectos/types";
-
-const filterOptions = [
-  { label: "Estado", key: "estado_contacto", options: ESTADOS_PROSPECTO.map((e) => ({ value: e, label: ESTADO_LABEL[e] })) },
-  { label: "Tipo", key: "buildingtype", options: TIPOS_EDIFICIO },
-  { label: "Ingreso", key: "periodo", options: PERIODOS },
-];
+import { ESTADOS_PROSPECTO, camposProspectoFaltantes, enPeriodo, siguientePaso, type Prospecto } from "@/features/prospectos/types";
 
 /** Prospectos: clientes en etapa de contacto, sin presupuesto ni contrato todavía. Sirve a admin y vendedor. */
 const Clientes = () => {
@@ -31,20 +18,26 @@ const Clientes = () => {
   const { base, isSeller, vendedorId } = useProspectosScope();
   const { data: prospectos = [], isLoading, isError } = useProspectosPendientes(vendedorId);
   const actualizar = useActualizarProspecto();
-  const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [filtros, setFiltros] = useState<FiltrosProspectos>(FILTROS_VACIOS);
 
-  const filtrados = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return prospectos.filter((p) => {
-      if (filters.estado_contacto && p.estado_contacto !== filters.estado_contacto) return false;
-      if (filters.buildingtype && p.buildingtype !== filters.buildingtype) return false;
-      if (!enPeriodo(p.created_at, filters.periodo)) return false;
+  // Búsqueda, tipo e ingreso definen la base; el estado se filtra aparte para poder contar cada píldora.
+  const { filtrados, conteos } = useMemo(() => {
+    const q = filtros.query.trim().toLowerCase();
+    const baseFiltrada = prospectos.filter((p) => {
+      if (filtros.tipo && p.buildingtype !== filtros.tipo) return false;
+      if (!enPeriodo(p.created_at, filtros.periodo || undefined)) return false;
       if (!q) return true;
-      return [p.communityname, p.adminname, p.adminemail, p.buildingaddress, p.comuna, p.vendedor]
-        .some((v) => v?.toLowerCase().includes(q));
+      return [p.communityname, p.adminname, p.adminemail, p.buildingaddress, p.comuna, p.vendedor].some((v) => v?.toLowerCase().includes(q));
     });
-  }, [prospectos, query, filters]);
+    const conteos: Record<string, number> = { "": baseFiltrada.length };
+    ESTADOS_PROSPECTO.forEach((e) => {
+      conteos[e] = baseFiltrada.filter((p) => p.estado_contacto === e).length;
+    });
+    return {
+      filtrados: filtros.estado ? baseFiltrada.filter((p) => p.estado_contacto === filtros.estado) : baseFiltrada,
+      conteos,
+    };
+  }, [prospectos, filtros]);
 
   const abrir = (p: Prospecto) => navigate(`${base}/${p.id}`);
 
@@ -71,53 +64,34 @@ const Clientes = () => {
   };
 
   return (
-    <PageShell title={isSeller ? "Mis prospectos" : "Prospectos"} description="Seguimiento de clientes en etapa de contacto">
-      <div className="flex items-start gap-3 rounded-lg border border-primary/20 bg-accent px-4 py-3">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-        <p className="text-sm text-foreground">
-          Estos prospectos todavía <span className="font-medium">no tienen un presupuesto ni un contrato enviado</span>.
-          Abre un registro para editarlo, confirmar el primer contacto o enviarle el presupuesto.
+    <PageShell title={isSeller ? "Mis prospectos" : "Prospectos"} description="Seguimiento de clientes en etapa de contacto" mobileTitle="Prospectos">
+      <div className="flex items-start gap-3 rounded-[18px] bg-accent px-4 py-3.5 shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.18)]">
+        <Info className="mt-px h-[17px] w-[17px] shrink-0 text-primary" strokeWidth={1.75} />
+        <p className="text-pretty text-sm leading-5 text-foreground">
+          Estos prospectos todavía <span className="font-medium">no tienen un presupuesto ni un contrato enviado</span>. Abre un registro para
+          editarlo, confirmar el primer contacto o enviarle el presupuesto.
         </p>
       </div>
 
-      <SearchAndFilter
-        onSearch={setQuery}
-        onFilter={setFilters}
-        filterOptions={filterOptions}
-        searchPlaceholder="Buscar por comunidad, administrador, email, dirección o vendedor..."
-      />
+      <ProspectosFilters filtros={filtros} onChange={setFiltros} conteos={conteos} />
 
       {isLoading ? (
-        <div className="flex items-center justify-center gap-2 py-20 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Cargando prospectos...
-        </div>
+        <PageState variant="loading" title="Cargando prospectos..." />
       ) : isError ? (
-        <p className="py-20 text-center text-sm text-destructive">No se pudieron cargar los prospectos. Recarga la página.</p>
+        <PageState variant="error" icon={AlertCircle} title="No se pudieron cargar los prospectos" description="Recarga la página para volver a intentarlo." />
       ) : filtrados.length === 0 ? (
-        <div className="rounded-xl border py-20 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-muted">
-            <Users className="h-5 w-5 text-muted-foreground" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">No se encontraron prospectos</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {prospectos.length === 0 ? "Los nuevos prospectos aparecerán acá." : "Prueba con otra búsqueda o ajusta los filtros."}
-          </p>
-        </div>
+        <PageState
+          icon={Search}
+          title="No se encontraron prospectos"
+          description={prospectos.length === 0 ? "Los nuevos prospectos aparecerán acá." : "Prueba con otra búsqueda o ajusta los filtros."}
+        />
       ) : (
-        <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            {filtrados.length === prospectos.length
-              ? `${prospectos.length} prospecto${prospectos.length === 1 ? "" : "s"}`
-              : `${filtrados.length} de ${prospectos.length} prospectos`}
-          </p>
-          <ProspectosTable
-            prospectos={filtrados}
-            onOpen={abrir}
-            onAdvance={avanzar}
-            advancingId={actualizar.isPending ? actualizar.variables?.id : undefined}
-          />
-        </div>
+        <ProspectosTable
+          prospectos={filtrados}
+          onOpen={abrir}
+          onAdvance={avanzar}
+          advancingId={actualizar.isPending ? actualizar.variables?.id : undefined}
+        />
       )}
     </PageShell>
   );

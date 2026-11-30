@@ -1,133 +1,112 @@
-
-
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import type { ReactNode } from "react";
-import { FileText, CheckCircle, Users, TrendingUp } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
-import { format } from "date-fns";
+import { CircleCheckBig, FileText, Send, TrendingUp, Users } from "lucide-react";
 import PageShell from "@/components/layout/PageShell";
-import { StatGrid, StatGridItem } from "@/components/layout/StatGrid";
+import PageState from "@/components/layout/PageState";
+import { useAuth } from "@/contexts/AuthContext";
+import ActividadCard from "@/features/dashboard/components/ActividadCard";
+import AvisosHero, { type AvisoSlide } from "@/features/dashboard/components/AvisosHero";
+import ConversionCard from "@/features/dashboard/components/ConversionCard";
+import { FechaChip } from "@/features/dashboard/components/Figuras";
+import { KpiRow, type Kpi } from "@/features/dashboard/components/KpiCard";
+import { plural } from "@/features/dashboard/format";
+import type { Actividad } from "@/features/dashboard/hooks/useDashboardData";
+import { useSellerDashboard, type PresupuestoVendedor } from "@/features/dashboard/hooks/useSellerDashboard";
+import { getServicio } from "@/features/servicios/servicios";
 
+const RUTA_PROSPECTOS = "/seller/clientes";
+const RUTA_PRESUPUESTOS = "/seller/presupuestos";
+
+const aActividad = (lista: PresupuestoVendedor[], aceptado: boolean): Actividad[] =>
+  lista.slice(0, 5).map((p) => ({
+    id: p.id,
+    titulo: aceptado ? "Aceptado" : "Enviado",
+    detalle: p.prospectos?.communityname ?? "Sin nombre",
+    timestamp: p.created_at,
+    tono: aceptado ? "success" : "primary",
+    icono: aceptado ? "aceptado" : "enviado",
+  }));
+
+/** Dashboard del vendedor: su actividad de ventas en Kristalina K-1 (sin economía global). */
 const SellerDashboardMain = () => {
   const { userProfile } = useAuth();
+  const servicio = getServicio("k1");
+  const { data, isLoading, isError } = useSellerDashboard(userProfile?.id);
 
-  // Fetch presupuestos enviados del vendedor (from presupuestos + prospectos join)
-  const { data: presupuestosEnviados } = useQuery({
-    queryKey: ['seller-quotes-sent', userProfile?.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('presupuestos')
-        .select('*, prospectos!inner(communityname, adminname, vendedor_id, created_at)')
-        .eq('estado', 'Enviado')
-        .eq('prospectos.vendedor_id', userProfile?.id || '');
-      if (error) throw error;
-      return data || [];
+  const clientes = data?.clientes ?? 0;
+  const enviados = data?.enviados ?? [];
+  const aceptados = data?.aceptados ?? [];
+  const tasa = enviados.length > 0 ? Math.round((aceptados.length / enviados.length) * 100) : 0;
+
+  const avisos: AvisoSlide[] = [
+    {
+      cifra: String(clientes),
+      titulo: plural(clientes, "prospecto en seguimiento", "prospectos en seguimiento"),
+      texto: "Confirma el primer contacto o envíales el presupuesto desde Prospectos.",
+      cta: { label: "Ver prospectos", to: RUTA_PROSPECTOS },
+      icono: Users,
+      resumen: `${clientes} ${plural(clientes, "prospecto", "prospectos")}`,
+      resumenDetalle: "En primer o segundo contacto",
     },
-    enabled: !!userProfile?.id,
-  });
-
-  // Fetch presupuestos aceptados del vendedor
-  const { data: presupuestosAceptados } = useQuery({
-    queryKey: ['seller-quotes-accepted', userProfile?.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('presupuestos')
-        .select('*, prospectos!inner(communityname, adminname, vendedor_id)')
-        .eq('estado', 'Aceptado')
-        .eq('prospectos.vendedor_id', userProfile?.id || '');
-      if (error) throw error;
-      return data || [];
+    {
+      cifra: String(enviados.length),
+      titulo: plural(enviados.length, "presupuesto esperando respuesta", "presupuestos esperando respuesta"),
+      texto: "Haz seguimiento a los presupuestos enviados y márcalos como aceptados cuando el cliente confirme.",
+      cta: { label: "Ver presupuestos", to: RUTA_PRESUPUESTOS },
+      icono: Send,
+      resumen: `${enviados.length} ${plural(enviados.length, "presupuesto enviado", "presupuestos enviados")}`,
+      resumenDetalle: "Pendientes de respuesta",
     },
-    enabled: !!userProfile?.id,
-  });
+  ];
 
-  // Fetch clientes del vendedor
-  const { data: clientes } = useQuery({
-    queryKey: ['seller-clients', userProfile?.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('prospectos')
-        .select('*')
-        .in('estado_contacto', ['Primer Contacto', 'Segundo Contacto'])
-        .eq('vendedor_id', userProfile?.id || '');
-      if (error) throw error;
-      return data || [];
-    },
-    enabled: !!userProfile?.id,
-  });
-
-  const totalPresupuestosEnviados = presupuestosEnviados?.length || 0;
-  const totalPresupuestosAceptados = presupuestosAceptados?.length || 0;
-  const totalClientes = clientes?.length || 0;
-  const conversionRate = totalPresupuestosEnviados > 0 ? Math.round((totalPresupuestosAceptados / totalPresupuestosEnviados) * 100) : 0;
-
-  const formatDate = (dateString: string) => format(new Date(dateString), "dd/MM/yyyy");
+  const kpis: Kpi[] = [
+    { label: "Clientes", descripcion: "En seguimiento", icono: Users, valor: clientes },
+    { label: "Presupuestos enviados", descripcion: "Total enviados", icono: FileText, valor: enviados.length },
+    { label: "Presupuestos aceptados", descripcion: "Total aceptados", icono: CircleCheckBig, valor: aceptados.length },
+    { label: "Tasa de conversión", descripcion: "Aceptados sobre enviados", icono: TrendingUp, valor: tasa, texto: `${tasa}%` },
+  ];
 
   return (
-    <PageShell title="Dashboard" description="Resumen de tu actividad de ventas">
-      <StatGrid className="lg:grid-cols-4">
-        <StatGridItem title="Clientes" value={totalClientes.toString()} description="En seguimiento" icon={Users} />
-        <StatGridItem title="Presupuestos enviados" value={totalPresupuestosEnviados.toString()} description="Total enviados" icon={FileText} />
-        <StatGridItem title="Presupuestos aceptados" value={totalPresupuestosAceptados.toString()} description="Total aceptados" icon={CheckCircle} />
-        <StatGridItem title="Tasa de conversión" value={`${conversionRate}%`} description="Aceptados sobre enviados" icon={TrendingUp} />
-      </StatGrid>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <RecentQuotesCard
-          title="Presupuestos enviados recientes"
-          emptyText="No hay presupuestos enviados"
-          quotes={presupuestosEnviados}
-          formatDate={formatDate}
-          badge={<Badge variant="secondary" className="font-medium">Enviado</Badge>}
-        />
-        <RecentQuotesCard
-          title="Presupuestos aceptados recientes"
-          emptyText="No hay presupuestos aceptados"
-          quotes={presupuestosAceptados}
-          formatDate={formatDate}
-          badge={<Badge className="border-success/20 bg-success/10 font-medium text-success hover:bg-success/10">Aceptado</Badge>}
-        />
-      </div>
+    <PageShell
+      title="Panel de control"
+      description="Resumen de tu actividad de ventas"
+      mobileTitle={servicio.nombre}
+      hideServiceChip
+      leading={<img src={servicio.logo} alt={servicio.nombre} style={{ height: 40 }} className="mb-2 block w-auto" />}
+      actions={<FechaChip />}
+    >
+      {isLoading ? (
+        <PageState variant="loading" title="Cargando el panel..." />
+      ) : isError ? (
+        <PageState variant="error" title="No se pudo cargar el panel" description="Recarga la página para volver a intentarlo." />
+      ) : (
+        <>
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <div className="flex min-w-0 flex-col gap-4">
+              <AvisosHero slides={avisos} etiqueta="Tu actividad" style={{ animationDelay: "50ms" }} />
+              <ActividadCard
+                titulo="Presupuestos enviados recientes"
+                descripcion="Los últimos que enviaste y siguen sin respuesta"
+                vacio="No hay presupuestos enviados"
+                actividades={aActividad(enviados, false)}
+                style={{ animationDelay: "190ms" }}
+              />
+            </div>
+            <div className="flex min-w-0 flex-col gap-4">
+              <ConversionCard enviados={enviados.length} aceptados={aceptados.length} to={RUTA_PRESUPUESTOS} style={{ animationDelay: "120ms" }} />
+              <ActividadCard
+                titulo="Presupuestos aceptados recientes"
+                descripcion="Los últimos que aceptaron tus clientes"
+                vacio="No hay presupuestos aceptados"
+                actividades={aActividad(aceptados, true)}
+                className="[&_li>span:nth-of-type(2)]:hidden"
+                style={{ animationDelay: "260ms" }}
+              />
+            </div>
+          </div>
+          <KpiRow kpis={kpis} />
+        </>
+      )}
     </PageShell>
   );
 };
-
-interface RecentQuotesCardProps {
-  title: string;
-  emptyText: string;
-  quotes?: any[];
-  formatDate: (date: string) => string;
-  badge: ReactNode;
-}
-
-const RecentQuotesCard = ({ title, emptyText, quotes, formatDate, badge }: RecentQuotesCardProps) => (
-  <Card className="rounded-xl">
-    <CardHeader className="p-6 pb-4">
-      <CardTitle className="text-base font-semibold tracking-normal">{title}</CardTitle>
-    </CardHeader>
-    <CardContent className="p-0">
-      {quotes && quotes.length > 0 ? (
-        <ul className="divide-y border-t">
-          {quotes.slice(0, 5).map((q) => (
-            <li key={q.id} className="flex items-center justify-between gap-4 px-6 py-3.5">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{q.prospectos?.communityname}</p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {q.prospectos?.adminname} · {formatDate(q.created_at)}
-                </p>
-              </div>
-              {badge}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="border-t px-6 py-10 text-center text-sm text-muted-foreground">{emptyText}</p>
-      )}
-    </CardContent>
-  </Card>
-);
 
 export default SellerDashboardMain;

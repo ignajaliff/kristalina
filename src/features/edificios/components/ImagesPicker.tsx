@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef } from "react";
-import { Upload } from "lucide-react";
+import { ImagePlus, X } from "lucide-react";
 
 // ═══════════════════════════════════════════════════════════════════════
 // Selector de imágenes del reporte: cantidad libre, en grilla ordenada.
 // Cada foto muestra su número (el mismo orden que tendrá en el PDF) y se
-// puede quitar individualmente; el botón "Agregar" siempre queda al final.
+// puede quitar individualmente.
 // ═══════════════════════════════════════════════════════════════════════
 const ImagesPicker = ({ files, onChange }: { files: File[]; onChange: (f: File[]) => void }) => {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -19,48 +19,50 @@ const ImagesPicker = ({ files, onChange }: { files: File[]; onChange: (f: File[]
   const removeAt = (i: number) => onChange(files.filter((_, idx) => idx !== i));
 
   return (
-    <div className="space-y-2">
-      <input
-        ref={inputRef}
-        type="file"
-        accept=".jpg,.jpeg,.png,.webp"
-        multiple
-        className="hidden"
-        onChange={e => addFiles(e.target.files)}
-      />
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        {files.map((file, i) => (
-          <div
-            key={`${file.name}-${file.lastModified}-${i}`}
-            className="relative group border border-border rounded-lg overflow-hidden bg-muted/50"
-          >
-            <img src={previews[i]} alt={`Imagen ${i + 1}`} className="w-full aspect-[4/3] object-cover" />
-            <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/60 text-white text-xs font-semibold">
-              {i + 1}
-            </span>
-            <button
-              type="button"
-              onClick={() => removeAt(i)}
-              className="absolute top-1.5 right-1.5 h-6 w-6 flex items-center justify-center rounded-md bg-black/60 text-white text-xs font-semibold hover:bg-black/80 transition-colors"
-              aria-label={`Quitar imagen ${i + 1}`}
-            >
-              ✕
-            </button>
-          </div>
-        ))}
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          className="w-full aspect-[4/3] flex flex-col items-center justify-center gap-1.5 border-2 border-dashed border-border rounded-lg text-muted-foreground hover:border-primary hover:text-primary hover:bg-muted/50 transition-colors"
-        >
-          <Upload className="h-5 w-5" />
-          <span className="text-xs font-semibold">{files.length === 0 ? "Agregar imágenes" : "Agregar más"}</span>
-        </button>
-      </div>
+    <div className="flex flex-col gap-3">
+      <label className="relative flex cursor-pointer items-center gap-3 rounded-2xl border-[1.5px] border-dashed border-[hsl(var(--chart-5))] px-3.5 py-3 transition-colors duration-200 focus-within:border-subtle hover:border-primary hover:bg-accent">
+        <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-accent text-primary">
+          <ImagePlus className="h-[17px] w-[17px]" strokeWidth={1.75} />
+        </span>
+        <span>
+          <span className="block text-sm font-medium text-foreground">{files.length === 0 ? "Agregar fotos" : "Agregar más fotos"}</span>
+          <span className="block text-[12.5px] text-muted-foreground">Sin límite · se comprimen automáticamente</span>
+        </span>
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".jpg,.jpeg,.png,.webp"
+          multiple
+          aria-label="Agregar fotos"
+          className="absolute inset-0 cursor-pointer opacity-0"
+          onChange={e => addFiles(e.target.files)}
+        />
+      </label>
+
       {files.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          {files.length} imagen{files.length !== 1 ? "es" : ""} · aparecerán en el PDF en este mismo orden
-        </p>
+        <>
+          <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+            {files.map((file, i) => (
+              <li key={`${file.name}-${file.lastModified}-${i}`} className="relative aspect-square animate-pop overflow-hidden rounded-xl bg-rail">
+                <img src={previews[i]} alt={`Foto ${i + 1}`} className="h-full w-full object-cover" />
+                <span className="absolute left-[5px] top-[5px] flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-foreground/70 px-[5px] text-[11px] tabular-nums text-card">
+                  {i + 1}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => removeAt(i)}
+                  aria-label={`Quitar foto ${i + 1}`}
+                  className="absolute right-1 top-1 flex h-[22px] w-[22px] items-center justify-center rounded-full bg-card/90 text-foreground transition-colors hover:bg-card"
+                >
+                  <X className="h-3 w-3" strokeWidth={2.5} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="text-[12.5px] text-muted-foreground">
+            {files.length} {files.length === 1 ? "foto" : "fotos"} · aparecerán en el PDF en este mismo orden
+          </p>
+        </>
       )}
     </div>
   );
