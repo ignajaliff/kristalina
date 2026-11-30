@@ -153,7 +153,7 @@ Detalle en `ai-pmp/cloudflare-rules.txt`. Antes se deployaba con Docker + nginx 
 | Dominio anterior | `kristalina.provves.com` (CapRover). Los emails viejos tienen el logo apuntando ahí |
 | URL workers.dev | https://kristalina.ignaciojaliff29.workers.dev |
 | Rama de producción | `main` |
-| Patrón de previews | https://*-kristalina.ignaciojaliff29.workers.dev |
+| Patrón de previews | https://*-kristalina.ignaciojaliff29.workers.dev. Workers Builds no las genera al pushear una rama: se suben a mano con `npx wrangler versions upload --preview-alias <alias>` y se borran por API (`DELETE /accounts/{cuenta}/workers/workers/kristalina/versions/{id}`) |
 | Fecha del primer deploy | 2026-11-18 (manual con `npm run deploy`) |
 
 - [x] `.nvmrc`, `wrangler.jsonc` (sin `main`) y `public/_headers` creados
@@ -218,14 +218,14 @@ Detalle en `ai-pmp/cloudflare-rules.txt`. Antes se deployaba con Docker + nginx 
 ## Estado actual del desarrollo
 
 **Última sesión**: 2026-11-30
-**Próximo paso**: probar el rediseño contra la base real (ver pendientes) antes de subirlo a `main`; cerrar las políticas RLS abiertas (ver deuda técnica); confirmar las URLs en Supabase y apagar CapRover.
+**Próximo paso**: probar en producción los guardados del rediseño con login real (ver pendientes); cerrar las políticas RLS abiertas (ver deuda técnica); confirmar las URLs en Supabase y apagar CapRover.
 
 **Lo que está funcionando**:
 * Todos los módulos de la tabla
 * Build con Node 22 + Vite 7 verificado; servido probado con `wrangler dev` (rutas SPA, `_headers`, `version.json`, logo y firma)
 
 **Lo que está pendiente**:
-* Rediseño del 2026-11-30: está en la rama `feature/rediseno-claude-design` (no en `main`) y publicado como preview en https://rediseno-kristalina.ignaciojaliff29.workers.dev (subida manual con `wrangler versions upload --preview-alias rediseno`; Workers Builds no genera previews de ramas). Probado en local contra la base real, en solo lectura: todas las rutas de admin y vendedor cargan sin errores, el login responde y las rutas viejas redirigen. **Falta probar con login real todos los guardados** (prospecto, presupuesto, aceptar, contrato y migración a Gestión, carga directa, confirmar pago, emitir factura, cargar factura) y el reporte completo: en la prueba llegó hasta generar el PDF, pero la subida al bucket exige sesión autenticada. Después de eso, mergear a `main`
+* Rediseño del 2026-11-30: en producción desde ese día (merge de `feature/rediseno-claude-design` a `main`). Probado contra la base real solo en lectura: todas las rutas de admin y vendedor cargan sin errores, el login responde y las rutas viejas redirigen. **Falta probar con login real todos los guardados** (prospecto, presupuesto, aceptar, contrato y migración a Gestión, carga directa, confirmar pago, emitir factura, cargar factura) y el reporte completo: en la prueba local llegó hasta generar el PDF, pero la subida al bucket exige sesión autenticada. Si algo falla, rollback desde Deployments en Cloudflare
 * Decidir si Klean y Katharos llevan datos propios (columna `servicio`)
 * Login: la secuencia "Bienvenida, [nombre]" del diseño no se hizo porque exige tocar `AuthContext`
 * Apagado de CapRover (después de validar producción)
