@@ -3,6 +3,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { TablesUpdate } from "@/integrations/supabase/types";
+import { EDIFICIOS_QUERY_KEY } from "./useEdificios";
+import { GESTION_QUERY_KEY } from "@/features/pagos/hooks/useGestionPagos";
+import { reajustarPagosPendientes, type MetodoCobroEdificio } from "../cambioMetodoCobro";
 import { dataContratoDe, datosPresupuestoDe } from "../descargas";
 import { parseContactos, type ContactoAuto } from "../reportes/reporteEmail";
 import type { Edificio } from "./useEdificio";
@@ -31,6 +34,8 @@ export interface PresupuestoForm {
   torre_enfriamiento: boolean;
   monto_renting: string;
   metodo_cobro: string;
+  /** Día de pago de cada mes: se pide solo al pasar a "Inmediato". */
+  dia_pago: string;
   fecha_contrato_firmado: string;
   fecha_instalacion_equipos: string;
 }
@@ -61,6 +66,7 @@ const presupuestoDe = (item: Edificio): PresupuestoForm => {
     torre_enfriamiento: !!datos.torre_enfriamiento,
     monto_renting: texto(item.monto_renting),
     metodo_cobro: item.metodo_cobro ?? "Inmediato",
+    dia_pago: "",
     fecha_contrato_firmado: texto(contrato.fecha_contrato_firmado).slice(0, 10),
     fecha_instalacion_equipos: texto(contrato.fecha_instalacion_equipos).slice(0, 10),
   };
@@ -86,6 +92,13 @@ export const useEdificioInfoForm = (item: Edificio) => {
   const contactoDirty = (columna: ColumnaContacto) => !igual(contactos[columna], base.contactos[columna]);
   const presupuestoDirty = editandoPresupuesto && !igual(presupuesto, base.presupuesto);
   const dirty = clienteDirty || COLUMNAS_CONTACTO.some(contactoDirty) || presupuestoDirty;
+
+  // Cambiar el método de cobro rehace los pagos pendientes; pasar a "Inmediato" exige el día de pago.
+  const metodoOriginal = item.metodo_cobro ?? "Inmediato";
+  const cambiaMetodo = editandoPresupuesto && presupuesto.metodo_cobro !== metodoOriginal;
+  const diaPago = parseInt(presupuesto.dia_pago);
+  const pideDiaPago = cambiaMetodo && presupuesto.metodo_cobro === "Inmediato";
+  const faltaDiaPago = pideDiaPago && !(diaPago >= 1 && diaPago <= 31);
 
   /** Agrega un contacto a la lista (queda sin guardar). Devuelve el error de validación, si hay. */
   const agregarContacto = (columna: ColumnaContacto, nombreCrudo: string, emailCrudo: string): string | null => {
@@ -153,11 +166,16 @@ export const useEdificioInfoForm = (item: Edificio) => {
       fecha_contrato_firmado: presupuesto.fecha_contrato_firmado || null,
       fecha_instalacion_equipos: presupuesto.fecha_instalacion_equipos || null,
     };
+    // Primero los pagos: si fallan, el método de cobro queda como estaba.
+    const fechapago = cambiaMetodo
+      ? await reajustarPagosPendientes(item.id, presupuesto.metodo_cobro as MetodoCobroEdificio, diaPago)
+      : null;
     const { error } = await supabase.from("gestion").update({
       data_presupuesto: newDataPresupuesto,
       data_contrato: newDataContrato,
       monto_renting: num(presupuesto.monto_renting),
       metodo_cobro: presupuesto.metodo_cobro,
+      ...(fechapago ? { fechapago } : {}),
       updated_at: new Date().toISOString(),
     } as TablesUpdate<"gestion">).eq("id", item.id);
     if (error) throw error;
@@ -166,6 +184,10 @@ export const useEdificioInfoForm = (item: Edificio) => {
   /** Guarda lo que cambió. Devuelve `true` si todo se guardó. */
   const guardar = async (): Promise<boolean> => {
     if (saving) return false;
+    if (presupuestoDirty && faltaDiaPago) {
+      toast.error("Falta el día de pago", { description: "Indica el día de cada mes (1 a 31) en que vence el pago." });
+      return false;
+    }
     setSaving(true);
     let ok = true;
     try {
@@ -181,6 +203,8 @@ export const useEdificioInfoForm = (item: Edificio) => {
       ok = false;
     }
     await queryClient.invalidateQueries({ queryKey: ["edificio", item.id] });
+    queryClient.invalidateQueries({ queryKey: GESTION_QUERY_KEY });
+    queryClient.invalidateQueries({ queryKey: EDIFICIOS_QUERY_KEY });
     if (ok) {
       // Se vuelve a tomar lo guardado para que el formulario quede igual a la base.
       const fresco = queryClient.getQueryData<Edificio>(["edificio", item.id]) ?? item;
@@ -204,6 +228,9 @@ export const useEdificioInfoForm = (item: Edificio) => {
     editandoPresupuesto,
     editarPresupuesto,
     cancelarPresupuesto,
+    cambiaMetodo,
+    pideDiaPago,
+    faltaDiaPago,
     dirty,
     saving,
     guardar,

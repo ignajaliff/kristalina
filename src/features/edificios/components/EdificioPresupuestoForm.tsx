@@ -1,3 +1,4 @@
+import { Info } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -7,7 +8,12 @@ import type { EdificioInfoForm, PresupuestoForm } from "../hooks/useEdificioInfo
 const labelClass = "text-[12.5px] font-medium leading-4 text-subtle";
 const fieldClass = "h-[38px] rounded-[11px] px-3";
 
-type CampoTexto = Exclude<keyof PresupuestoForm, "torre_enfriamiento" | "moneda" | "metodo_cobro">;
+type CampoTexto = Exclude<keyof PresupuestoForm, "torre_enfriamiento" | "moneda" | "metodo_cobro" | "dia_pago">;
+
+const avisoCambioMetodo = (metodo: string) =>
+  metodo === "Emisión de Factura"
+    ? "Al guardar, los pagos pendientes pasan a emisión de factura: cada mes, incluido el primero si no está pagado, pide emitir la factura antes de confirmar el pago. Desde el mes 2 vencen el día 1."
+    : "Al guardar, los pagos pendientes pasan a inmediato: desde el mes 2 vencen el día que indiques y se confirman sin emitir factura.";
 
 /** Campos editables del presupuesto y del contrato (los mismos que tenía la edición anterior). */
 const EdificioPresupuestoForm = ({ form }: { form: EdificioInfoForm }) => {
@@ -53,6 +59,24 @@ const EdificioPresupuestoForm = ({ form }: { form: EdificioInfoForm }) => {
           </SelectContent>
         </Select>
       </div>
+      {form.pideDiaPago && (
+        <div className="flex min-w-0 flex-col gap-[5px]">
+          <Label htmlFor="presupuesto-dia-pago" className={form.faltaDiaPago ? `${labelClass} text-destructive` : labelClass}>
+            Día de pago (1 a 31)<span className="text-destructive"> *</span>
+          </Label>
+          <Input
+            id="presupuesto-dia-pago"
+            type="number"
+            min={1}
+            max={31}
+            inputMode="numeric"
+            placeholder="5"
+            value={form.presupuesto.dia_pago}
+            onChange={(e) => form.setPresupuestoCampo("dia_pago", e.target.value)}
+            className={form.faltaDiaPago ? `${fieldClass} border-destructive` : fieldClass}
+          />
+        </div>
+      )}
       {campo("fecha_contrato_firmado", "Fecha firma", "date")}
       {campo("fecha_instalacion_equipos", "Fecha instalación", "date")}
       <div className="flex min-w-0 flex-col gap-[5px]">
@@ -62,6 +86,12 @@ const EdificioPresupuestoForm = ({ form }: { form: EdificioInfoForm }) => {
           <span className="text-sm text-subtle">{form.presupuesto.torre_enfriamiento ? "Sí" : "No"}</span>
         </div>
       </div>
+      {form.cambiaMetodo && (
+        <p className="col-span-full flex animate-fade-in gap-[9px] rounded-xl bg-muted px-[11px] py-[9px] text-pretty text-[12.5px] leading-[17px] text-subtle">
+          <Info className="mt-px h-3.5 w-3.5 shrink-0 text-primary" strokeWidth={1.75} />
+          {avisoCambioMetodo(form.presupuesto.metodo_cobro)}
+        </p>
+      )}
     </div>
   );
 };
