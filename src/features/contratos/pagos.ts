@@ -35,7 +35,8 @@ export const configuracionPagosValida = (value: ConfiguracionPagosValue): Config
 };
 
 /** Generate all monthly payment records for the contract duration.
- * Mes 1 uses fechaPrimeraFactura as-is (always treated as "Inmediato" logic).
+ * Mes 1 uses fechaPrimeraFactura as-is. With "Emisión de Factura" it also goes
+ * through the invoice flow (emitir factura → confirmar pago), like every other month.
  * Months 2+:
  *   - "Inmediato": fall on the chosen `diaPago` of each month (clamped to the last
  *     day of the month). Defaults to the 1st if no day was provided.
@@ -51,7 +52,8 @@ export const generatePagosJson = (
 ) => {
   const pagos = [];
 
-  // Mes 1: use the exact first invoice date - always "Inmediato" logic
+  // Mes 1: use the exact first invoice date. Con "Emisión de Factura" también pasa por
+  // emitir factura (antes se cobraba directo con es_inmediato: true; cambiado el 2026-12-02).
   pagos.push({
     mes: 1,
     fecha_pago: fechaPrimeraFactura,
@@ -59,8 +61,7 @@ export const generatePagosJson = (
     pagado: false,
     factura_url: null,
     fecha_pago_real: null,
-    // For Emisión de Factura, mes 1 is still Inmediato, no emission tracking
-    ...(metodoCobro === "Emisión de Factura" ? { fecha_emision: null, fecha_confirmacion: null, es_inmediato: true } : {}),
+    ...(metodoCobro === "Emisión de Factura" ? { fecha_emision: null, fecha_confirmacion: null, es_inmediato: false } : {}),
   });
 
   // Months 2+: always 1st of each subsequent month

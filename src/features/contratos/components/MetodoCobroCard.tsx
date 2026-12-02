@@ -13,7 +13,7 @@ const METODOS: { value: MetodoCobro; titulo: string; info: string }[] = [
   {
     value: "Emisión de Factura",
     titulo: "Emisión de factura",
-    info: "Dos pasos por mes: emitir la factura y luego confirmar el pago. El mes 1 funciona como pago inmediato. Desde el mes 2 los pagos vencen el día 1; el día 28 del mes anterior se abre la emisión y sale el recordatorio por email (también el día 1).",
+    info: "Dos pasos por mes: emitir la factura y luego confirmar el pago. Rige desde el mes 1: la primera factura se emite antes de confirmar su pago. Desde el mes 2 los pagos vencen el día 1. La emisión de cada mes se abre el día 28 del mes anterior y ahí sale el recordatorio por email (también el día 1).",
   },
 ];
 

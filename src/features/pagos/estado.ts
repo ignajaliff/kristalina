@@ -32,7 +32,7 @@ export const computeEstado = (pago: PagoRecord, metodoCobro: string): string => 
     return "No en fecha";
   }
 
-  // For "Inmediato" method (and first payment of Emisión de Factura)
+  // For "Inmediato" method (and legacy first payments of Emisión de Factura saved with es_inmediato: true)
   return today >= fechaPago ? "En fecha/No pagado" : "No en fecha";
 };
 
